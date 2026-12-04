@@ -20,6 +20,22 @@ begin
   execute format('alter table public.hdm_bundles add constraint hdm_bundles_tipo_check check (tipo in (%s))', v_tipos);
 end $$;
 
+-- 1b. Lo mismo para los campos de un indicador: hace falta el tipo 'area'.
+do $$
+declare r record; v_tipos text;
+begin
+  for r in select conname from pg_constraint
+            where conrelid = 'public.hdm_bundle_items'::regclass and contype = 'c'
+              and pg_get_constraintdef(oid) ilike '%tipo%'
+  loop
+    execute format('alter table public.hdm_bundle_items drop constraint %I', r.conname);
+  end loop;
+  select string_agg(quote_literal(t), ',') into v_tipos
+    from (select distinct tipo as t from public.hdm_bundle_items where tipo is not null
+          union select 'area') x;
+  execute format('alter table public.hdm_bundle_items add constraint hdm_bundle_items_tipo_check check (tipo in (%s))', v_tipos);
+end $$;
+
 -- 2. Tabla de clases.
 create table if not exists public.hdm_actividades (
   id            uuid primary key default gen_random_uuid(),
