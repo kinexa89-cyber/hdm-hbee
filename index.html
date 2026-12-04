@@ -3,36 +3,24 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0B3A57" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#0A131B" media="(prefers-color-scheme: dark)">
-<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#0A131B">
+<meta name="color-scheme" content="dark">
 <title>Monitoreo de Bundles/Indicadores de Calidad · HBEE</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
 :root{
-  --azul-900:#0B3A57; --azul-700:#12608F; --azul-500:#1B7FB8; --azul-050:#E8F1F7;
-  --papel:#F4F7F9; --tinta:#16242E; --tinta-suave:#5C6F7C; --linea:#D3DEE6;
-  --ok:#1E7A5A; --no:#B4472A; --radio:10px;
-
-  --superficie:#FFFFFF; --cabecera:#0B3A57; --cabecera-2:#12608F; --cabecera-texto:#A8CBE2;
-  --boton:#12608F; --borde-azul:#C3DAEA;
-  --peligro-050:#FBE9E3; --peligro-borde:#F0C7B8; --peligro-texto:#8C3419; --peligro-fondo:#FDF6F3;
-  color-scheme:light dark;
+  --azul-900:#D6E7F3; --azul-700:#62AEE2; --azul-500:#4A9AD3; --azul-050:#172A3A;
+  --papel:#0D151C; --superficie:#151F29; --tinta:#E3EBF1; --tinta-suave:#8DA0AF; --linea:#25333F;
+  --ok:#258A63; --no:#C2502F;
+  --cabecera:#0A131B; --cabecera-2:#12293A; --cabecera-texto:#7FA6C0;
+  --boton:#2475AD; --borde-azul:#24415A;
+  --peligro-050:#3A1C14; --peligro-borde:#5A2A1E; --peligro-texto:#F3A58F; --peligro-fondo:#22140F;
+  --radio:10px;
+  color-scheme:dark;
 }
-/* Tema oscuro: lo elige solo el teléfono de cada persona. */
-@media (prefers-color-scheme: dark){
-  :root{
-    --azul-900:#D6E7F3; --azul-700:#62AEE2; --azul-500:#4A9AD3; --azul-050:#172A3A;
-    --papel:#0D151C; --superficie:#151F29; --tinta:#E3EBF1; --tinta-suave:#8DA0AF; --linea:#25333F;
-    --ok:#258A63; --no:#C2502F;
-    --cabecera:#0A131B; --cabecera-2:#12293A; --cabecera-texto:#7FA6C0;
-    --boton:#2475AD; --borde-azul:#24415A;
-    --peligro-050:#3A1C14; --peligro-borde:#5A2A1E; --peligro-texto:#F3A58F; --peligro-fondo:#22140F;
-  }
-  .tarjeta{box-shadow:0 18px 40px rgba(0,0,0,.5)}
-}
+/* Tema: siempre oscuro. */
 
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;padding:0}
@@ -49,7 +37,7 @@ input,select{font-family:inherit;font-size:16px}
 .portada .marca img{width:56px;height:56px;border-radius:12px;display:block}
 .portada h1{color:#fff;font-size:1.35rem;font-weight:600;margin:0;line-height:1.25}
 .portada h1 span{display:block;font-weight:400;font-size:.9rem;color:var(--cabecera-texto);margin-top:2px}
-.tarjeta{background:var(--superficie);border-radius:14px;padding:24px 20px 20px;box-shadow:0 18px 40px rgba(6,32,50,.28)}
+.tarjeta{background:var(--superficie);border-radius:14px;padding:24px 20px 20px;box-shadow:0 18px 40px rgba(0,0,0,.5)}
 .tarjeta h2{margin:0 0 4px;font-size:1.05rem;font-weight:600}
 .tarjeta p.ayuda{margin:0 0 20px;color:var(--tinta-suave);font-size:.875rem}
 label{display:block;font-size:.8rem;color:var(--tinta-suave);margin-bottom:6px}
@@ -123,7 +111,7 @@ main{padding:16px;max-width:640px;margin:0 auto}
 .tiHoy{display:flex;align-items:center;gap:6px;font-size:.82rem;font-weight:600;color:var(--tinta-suave)}
 .tiHoy i{width:8px;height:8px;border-radius:50%;background:var(--linea)}
 .tiHoy.hecho{color:var(--ok)} .tiHoy.hecho i{background:var(--ok)}
-.tiHoy.falta{color:#C4881B} .tiHoy.falta i{background:#C4881B}
+.tiHoy.falta{color:#E3A83D} .tiHoy.falta i{background:#E3A83D}
 .tiPie small{font-size:.85rem;font-weight:600;color:var(--azul-700);white-space:nowrap}
 /* migas: siempre a mano para volver */
 .migas{display:flex;align-items:center;gap:10px;margin:0 0 16px}
@@ -161,7 +149,7 @@ main{padding:16px;max-width:640px;margin:0 auto}
   padding:11px 0;border-bottom:1px solid var(--linea)}
 .numero label{flex:1;font-size:.92rem}
 .numero label i{display:block;font-style:normal;font-size:.78rem;color:var(--tinta-suave)}
-.numero input{width:96px;text-align:right;padding:11px;border:1px solid var(--linea);
+.numero input{background:var(--superficie);color:var(--tinta);width:96px;text-align:right;padding:11px;border:1px solid var(--linea);
   border-radius:var(--radio);font-size:1rem}
 .totales{margin-top:12px;padding:12px 14px;border-radius:var(--radio);background:var(--azul-050);
   border:1px solid var(--borde-azul)}
@@ -172,7 +160,7 @@ main{padding:16px;max-width:640px;margin:0 auto}
 .mes span{color:var(--tinta-suave)}
 .opcion.con-sub::after{content:' ▾';font-size:.75em;opacity:.7}
 .tecnica p{margin:0 0 8px;font-size:.85rem;color:var(--tinta)}
-textarea{width:100%;padding:12px;border:1px solid var(--linea);border-radius:var(--radio);
+textarea{color:var(--tinta);width:100%;padding:12px;border:1px solid var(--linea);border-radius:var(--radio);
   font-family:inherit;font-size:16px;resize:vertical;min-height:70px;background:var(--superficie)}
 .enviar{position:sticky;bottom:0;padding:14px 0 calc(14px + env(safe-area-inset-bottom));
   background:linear-gradient(to top,var(--papel) 72%,transparent)}
@@ -232,7 +220,7 @@ ul.reinicios li span{color:var(--tinta-suave);white-space:nowrap}
 
 #toast{position:fixed;left:50%;bottom:88px;transform:translateX(-50%) translateY(12px);
   background:var(--ok);color:#fff;padding:12px 20px;border-radius:24px;font-size:.9rem;font-weight:500;
-  box-shadow:0 8px 24px rgba(6,32,50,.3);opacity:0;pointer-events:none;
+  box-shadow:0 8px 24px rgba(0,0,0,.5);opacity:0;pointer-events:none;
   transition:opacity .18s ease,transform .18s ease;z-index:40;max-width:88vw;text-align:center}
 #toast.visible{opacity:1;transform:translateX(-50%) translateY(0)}
 #toast.error{background:var(--no)}

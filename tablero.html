@@ -3,39 +3,26 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#0B3A57" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#0A131B" media="(prefers-color-scheme: dark)">
-<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#0A131B">
+<meta name="color-scheme" content="dark">
 <title>Tablero de resultados de Bundles/Indicadores de Calidad · HBEE</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
 :root{
-  --azul-900:#0B3A57; --azul-700:#12608F; --azul-500:#1B7FB8; --azul-050:#E8F1F7;
-  --papel:#F4F7F9; --tinta:#16242E; --tinta-suave:#5C6F7C; --linea:#D3DEE6;
-  --verde:#1B8A5A; --verde-050:#E3F3EB;
-  --ambar:#C4881B; --ambar-050:#FBF0DC;
-  --rojo:#BE4025;  --rojo-050:#FAE8E3;
-  --oro:#C9A227; --oro-050:#FAF1D4; --plata:#9AA7B0; --bronce:#A9713F;
-  --superficie:#FFFFFF; --superficie-2:#F7FAFC; --cabecera:#0B3A57; --cabecera-texto:#A8CBE2;
-  color-scheme:light dark;
+  --azul-900:#D6E7F3; --azul-700:#62AEE2; --azul-500:#4A9AD3; --azul-050:#172A3A;
+  --papel:#0D151C; --superficie:#151F29; --superficie-2:#1A2632;
+  --tinta:#E3EBF1; --tinta-suave:#8DA0AF; --linea:#25333F;
+  --verde:#3FBF87; --verde-050:#11301F;
+  --ambar:#E3A83D; --ambar-050:#3A2B10;
+  --rojo:#F06E50;  --rojo-050:#3A1C14;
+  --oro:#E6C452; --oro-050:#382E10;
+  --cabecera:#0A131B; --cabecera-texto:#7FA6C0;
+  --plata:#9AA7B0; --bronce:#A9713F;
+  color-scheme:dark;
 }
-/* Tema oscuro: lo elige solo el teléfono o la compu de cada persona. */
-@media (prefers-color-scheme: dark){
-  :root{
-    --azul-900:#D6E7F3; --azul-700:#62AEE2; --azul-500:#4A9AD3; --azul-050:#172A3A;
-    --papel:#0D151C; --superficie:#151F29; --superficie-2:#1A2632;
-    --tinta:#E3EBF1; --tinta-suave:#8DA0AF; --linea:#25333F;
-    --verde:#3FBF87; --verde-050:#11301F;
-    --ambar:#E3A83D; --ambar-050:#3A2B10;
-    --rojo:#F06E50;  --rojo-050:#3A1C14;
-    --oro:#E6C452; --oro-050:#382E10;
-    --cabecera:#0A131B; --cabecera-texto:#7FA6C0;
-  }
-  svg.tendencia .punto{fill:var(--superficie)}
-  .semaforo{background:#06090C}
-}
+/* Tema: siempre oscuro. */
 *{box-sizing:border-box}
 html,body{margin:0;padding:0}
 body{font-family:'IBM Plex Sans',system-ui,-apple-system,'Segoe UI',sans-serif;
@@ -94,7 +81,7 @@ main{max-width:1180px;margin:0 auto;padding:20px}
 /* ---------- hero con semáforo ---------- */
 .hero{background:var(--superficie);border:1px solid var(--linea);border-radius:14px;padding:22px;margin-bottom:18px}
 .hero .arriba{display:flex;align-items:center;gap:20px}
-.semaforo{background:#152029;border-radius:16px;padding:9px;display:flex;flex-direction:column;gap:8px;flex:0 0 auto}
+.semaforo{background:#06090C;border-radius:16px;padding:9px;display:flex;flex-direction:column;gap:8px;flex:0 0 auto}
 .semaforo span{width:26px;height:26px;border-radius:50%;background:#2E3E49;transition:background .25s,box-shadow .25s}
 .semaforo.bajo  span.luz-r{background:var(--rojo);  box-shadow:0 0 14px rgba(190,64,37,.85)}
 .semaforo.medio span.luz-a{background:var(--ambar); box-shadow:0 0 14px rgba(196,136,27,.85)}
@@ -111,7 +98,7 @@ main{max-width:1180px;margin:0 auto;padding:20px}
 .hero .cifra i{font-style:normal;display:block;font-size:.88rem;color:var(--tinta-suave);margin-top:6px}
 .hero .veredicto{margin:14px 0 0;font-size:.95rem;font-weight:600}
 .hero .veredicto.alto{color:var(--verde)} .hero .veredicto.medio{color:var(--ambar)} .hero .veredicto.bajo{color:var(--rojo)}
-.hero .veredicto.oro{color:#8A6D12}
+.hero .veredicto.oro{color:var(--oro)}
 .hero .glosa{margin:6px 0 0;font-size:.82rem;color:var(--tinta-suave);max-width:62ch}
 .medidor{height:14px;border-radius:7px;background:var(--azul-050);margin-top:18px;overflow:hidden;position:relative}
 .medidor i{display:block;height:100%;border-radius:7px;background:var(--azul-700)}
@@ -188,7 +175,7 @@ svg.tendencia{width:100%;min-width:560px;height:auto;display:block}
 svg.tendencia .eje{stroke:var(--linea);stroke-width:1}
 svg.tendencia .meta{stroke:var(--verde);stroke-width:1.5;stroke-dasharray:5 4;opacity:.7}
 svg.tendencia .linea{fill:none;stroke:var(--azul-700);stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round}
-svg.tendencia .punto{fill:#fff;stroke-width:3}
+svg.tendencia .punto{fill:var(--superficie);stroke-width:3}
 svg.tendencia .punto.alto{stroke:var(--verde)} svg.tendencia .punto.medio{stroke:var(--ambar)} svg.tendencia .punto.bajo{stroke:var(--rojo)}
 svg.tendencia .punto.oro{stroke:var(--oro);fill:var(--oro-050)}
 svg.tendencia .etiqueta{font-size:11px;fill:var(--tinta-suave)}
