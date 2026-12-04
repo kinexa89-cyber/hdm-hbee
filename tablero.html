@@ -710,7 +710,7 @@ function fmt(p){ return p === null ? '—' : p.toFixed(1).replace('.', ',') + '%
 /* ---------- Filtros ---------- */
 function filtrar(rows){
   const R = rangoActivo();
-  const s = sectorActivo(), t = $('fTurno').value, cm = $('fCama').value;
+  const t = $('fTurno').value, cm = $('fCama').value;
   // El servicio de la persona observada solo existe en higiene de manos.
   const e = bundle && !bundle.propio ? '' : $('fEstamento').value;
 
@@ -718,7 +718,7 @@ function filtrar(rows){
     (!R.desde || r.fecha >= R.desde) &&
     (!R.hasta || r.fecha <= R.hasta) &&
     (!cm || r.cama === cm) &&
-    (!s || r.servicio === s) &&
+    enSector(r) &&
     (!t || r.turno === t) &&
     (!e || (e.startsWith('grupo:') ? gruposEstamento[e.slice(6)]?.has(r.estamento) : r.estamento === e))
   );
@@ -748,10 +748,9 @@ function ordenCama(a, b){
 }
 
 function llenarCamas(rows){
-  const s = sectorActivo();
   const elegida = $('fCama').value;
   const camas = [...new Set(rows
-    .filter(r => r.cama && (!s || r.servicio === s))
+    .filter(r => r.cama && enSector(r))
     .map(r => r.cama))].sort(ordenCama);
 
   $('fCama').innerHTML = '<option value="">Todas las camas</option>' +
@@ -1148,7 +1147,8 @@ function pintarCamas(ops){
   if(porCama.length){
     // Sin sector elegido la lista se vuelve interminable, así que se muestran
     // las puntas y se invita a filtrar por sector para ver el detalle.
-    const recortar = !sectorActivo() && porCama.length > 12;
+    const selC = sectorElegido();
+    const recortar = (!selC || selC.servicios.length > 1) && porCama.length > 12;
     const lista = recortar ? porCama.slice(0, 6).concat(porCama.slice(-6)) : porCama;
     $('subCamas').textContent = recortar
       ? `Las 6 camas con mejor resultado y las 6 con peor, de ${porCama.length}. Elegí un sector para ver todas sus camas.`
@@ -1481,9 +1481,9 @@ const fmtMeta = m => Number(m).toLocaleString('es-AR', { maximumFractionDigits:1
 
 function pintarTasa(){
   const enMeses = filtroMeses();
-  const s = sectorActivo();
-  const sectores = s ? [s]
-    : (bundle.sectores && bundle.sectores.length ? bundle.sectores
+  // Para textos y sumas: un solo sector (o el sector de un subsector); con un grupo, se suman.
+  const s = (x => x && x.servicios.length === 1 ? x.servicios[0] : '')(sectorElegido());
+  const sectores = sectoresDeTasa(bundle.sectores && bundle.sectores.length ? bundle.sectores
        : [...new Set(tasaDenom.map(d => d.servicio))]);
   const evs  = tasaEventos.filter(e => enMeses(e.periodo) && sectores.includes(e.servicio));
   const dens = tasaDenom.filter(d => enMeses(d.periodo) && sectores.includes(d.servicio));
@@ -1607,9 +1607,9 @@ function pintarResultado(completas){
 
   const def = resultado.def;
   const enMeses = filtroMeses();
-  const s = sectorActivo();
-  const sectores = s ? [s]
-    : (def.sectores && def.sectores.length ? def.sectores : [...new Set(resultado.dens.map(d => d.servicio))]);
+  // Para textos y sumas: un solo sector (o el sector de un subsector); con un grupo, se suman.
+  const s = (x => x && x.servicios.length === 1 ? x.servicios[0] : '')(sectorElegido());
+  const sectores = sectoresDeTasa(def.sectores && def.sectores.length ? def.sectores : [...new Set(resultado.dens.map(d => d.servicio))]);
   const dentro = x => enMeses(x.periodo) && sectores.includes(x.servicio);
   const R = calcularTasa(resultado.evs.filter(dentro), resultado.dens.filter(dentro), sectores);
 
@@ -2012,8 +2012,9 @@ const fmtRazon = v => v === null || !isFinite(v) ? '—' : v.toLocaleString('es-
 
 function pintarRazon(){
   const enMeses = filtroMeses();
-  const s = sectorActivo();
-  const dentro = r => enMeses(r.periodo) && (!s || r.servicio === s);
+  // Para textos y sumas: un solo sector (o el sector de un subsector); con un grupo, se suman.
+  const s = (x => x && x.servicios.length === 1 ? x.servicios[0] : '')(sectorElegido());
+  const dentro = r => enMeses(r.periodo) && enServicios(r.servicio);
   const filasR = juntarRazon(bundle, mensuales.filter(dentro), fuenteRazon.filter(r => enMeses(r.periodo)));
 
   ver('cargando', false);
@@ -2062,8 +2063,9 @@ function pintarRazon(){
 
 function pintarMensualPct(){
   const enMeses = filtroMeses();
-  const s = sectorActivo();
-  const filasMes = juntarNumDen(mensuales.filter(m => enMeses(m.periodo) && (!s || m.servicio === s)));
+  // Para textos y sumas: un solo sector (o el sector de un subsector); con un grupo, se suman.
+  const s = (x => x && x.servicios.length === 1 ? x.servicios[0] : '')(sectorElegido());
+  const filasMes = juntarNumDen(mensuales.filter(m => enMeses(m.periodo) && enServicios(m.servicio)));
 
   ver('cargando', false);
   ver('sinDatos', filasMes.length === 0);
@@ -2123,9 +2125,10 @@ function pintarMensualPct(){
 
 function pintarMensual(){
   const enMeses = filtroMeses();
-  const s = sectorActivo();
+  // Para textos y sumas: un solo sector (o el sector de un subsector); con un grupo, se suman.
+  const s = (x => x && x.servicios.length === 1 ? x.servicios[0] : '')(sectorElegido());
   const datos = mensuales.filter(m =>
-    enMeses(m.periodo) && (!s || m.servicio === s));
+    enMeses(m.periodo) && enServicios(m.servicio));
 
   ver('cargando', false);
   ver('sinDatos', datos.length === 0);
@@ -2303,6 +2306,55 @@ let RANGO_FORZADO = null;
 let SECTOR_FORZADO = null;
 const rangoActivo = () => RANGO_FORZADO || leerRango('');
 const sectorActivo = () => SECTOR_FORZADO !== null ? SECTOR_FORZADO : $('fServicio').value;
+
+/* ---------- Sectores agrupados ----------
+   El filtro de sector acepta tres clases de valor:
+     'UTI A'          un sector suelto
+     'g:UTI'          un grupo de sectores (se suman)
+     'sub:UTI B1'     una parte de un sector, definida por sus camas
+   Lo cargado por cama (observaciones, controles, eventos) se puede partir en subsectores;
+   lo cargado por mes (conteos, días de las tasas) no tiene cama, así que usa el sector entero. */
+const GRUPOS_SECTOR = [
+  { clave:'UTI',  etiqueta:'UTI (A + B + C)',          miembros:['UTI A', 'UTI B', 'UTI C'] },
+  { clave:'UCMM', etiqueta:'Cuidados mínimos (B + C)', miembros:['UCMM B', 'UCMM C'] }
+];
+const SUBSECTORES = {
+  'UTI B': [ { clave:'UTI B1', etiqueta:'UTI B1 (camas 9 a 14)',  desde:9,  hasta:14 },
+             { clave:'UTI B2', etiqueta:'UTI B2 (camas 15 a 20)', desde:15, hasta:20 } ]
+};
+// Qué es el valor elegido: null = todos; si no, { etiqueta, servicios, sub }.
+function sectorElegido(v = sectorActivo()){
+  if(!v) return null;
+  if(v.startsWith('g:')){
+    const g = GRUPOS_SECTOR.find(x => x.clave === v.slice(2));
+    return g ? { valor:v, etiqueta:g.etiqueta, servicios:g.miembros, sub:null } : null;
+  }
+  if(v.startsWith('sub:')){
+    for(const [padre, subs] of Object.entries(SUBSECTORES)){
+      const x = subs.find(y => y.clave === v.slice(4));
+      if(x) return { valor:v, etiqueta:x.etiqueta, servicios:[padre], sub:x };
+    }
+    return null;
+  }
+  return { valor:v, etiqueta:v, servicios:[v], sub:null };
+}
+const numCama = c => { const m = String(c || '').match(/(\d+)\s*[A-Za-z]?$/); return m ? Number(m[1]) : null; };
+// Para filas con cama: respeta el subsector.
+function enSector(r, sel = sectorElegido()){
+  if(!sel) return true;
+  if(!sel.servicios.includes(r.servicio)) return false;
+  if(!sel.sub) return true;
+  const n = numCama(r.cama);
+  return n !== null && n >= sel.sub.desde && n <= sel.sub.hasta;
+}
+// Para lo cargado por mes: solo el sector (un subsector usa su sector entero).
+const serviciosElegidos = (sel = sectorElegido()) => sel ? sel.servicios : null;
+const enServicios = (servicio, sel = sectorElegido()) => !sel || sel.servicios.includes(servicio);
+// Los sectores de una tasa o de un conteo: los elegidos que el indicador mide, o todos los suyos.
+function sectoresDeTasa(propios, sel = sectorElegido()){
+  if(!sel) return propios;
+  return sel.servicios.filter(x => !propios.length || propios.includes(x));
+}
 const comparando = () => $('fComparar').checked;
 function conRango(r, fn){ const a = RANGO_FORZADO; RANGO_FORZADO = r; try { return fn(); } finally { RANGO_FORZADO = a; } }
 function conSector(s, fn){ const a = SECTOR_FORZADO; SECTOR_FORZADO = s; try { return fn(); } finally { SECTOR_FORZADO = a; } }
@@ -2379,6 +2431,8 @@ function actualizarTextoPeriodo(){
   }
   const porMes = bundle && (bundle.tipo === 'mensual' || bundle.tipo === 'tasa' || bundle.tasa_resultado);
   if(porMes && (A.mesDesde || A.mesHasta)) t += ` · Datos mensuales: ${textoMeses(A)}`;
+  const sel = sectorElegido();
+  if(porMes && sel && sel.sub) t += ` · Lo cargado por mes no tiene cama: para ${sel.sub.clave} se usa ${sel.servicios[0]} entera`;
   $('textoPeriodo').textContent = t + '.';
 }
 
@@ -2444,15 +2498,18 @@ function pintarComparacion(){
 
   // Sector por sector, solo cuando se miran todos.
   if(!sectorActivo()){
-    const sectores = b.sectores && b.sectores.length ? b.sectores
-      : [...$('fServicio').options].map(o => o.value).filter(Boolean);
+    const porCama = !(b.tipo === 'mensual' || b.tipo === 'tasa');
+    const sectores = [...$('fServicio').options].map(o => o.value).filter(v => v && (porCama || !v.startsWith('sub:')))
+      .filter(v => !b.sectores || !b.sectores.length || sectorElegido(v).servicios.some(x => b.sectores.includes(x)));
     const filasSec = sectores.map(sec => {
       const a = conSector(sec, () => conRango(A, () => resumen(b, d)));
       const z = conSector(sec, () => conRango(B, () => resumen(b, d)));
       const vacio = r => r.estado === 'sindatos' || r.estado === 'na';
       if(vacio(a) && vacio(z)) return '';
       const df = diferencia(b, a, z);
-      return `<tr><td>${sec}</td><td class="num pct ${a.estado}">${a.valor}</td><td class="num pct ${z.estado}">${z.valor}</td>
+      const sel = sectorElegido(sec);
+      const sangria = sec.startsWith('sub:') ? 'padding-left:26px' : sel.servicios.length === 1 && GRUPOS_SECTOR.some(g => g.miembros.includes(sec)) ? 'padding-left:14px' : 'font-weight:600';
+      return `<tr><td style="${sangria}">${sel.etiqueta}</td><td class="num pct ${a.estado}">${a.valor}</td><td class="num pct ${z.estado}">${z.valor}</td>
         <td class="num">${df ? `<span class="cambio ${df.cls}">${df.texto}</span>` : '—'}</td></tr>`;
     }).filter(Boolean);
     if(filasSec.length > 1) html += `<div style="overflow-x:auto;margin-top:16px"><table style="min-width:360px">
@@ -2485,7 +2542,29 @@ async function llenarFiltros(){
     $(id).innerHTML = $(id).options[0].outerHTML +
       data.filter(o => o.categoria === cat).map(o => `<option value="${o.valor}">${o.valor}</option>`).join('');
   };
-  cargar('fServicio','servicio');
+  // Sectores: los grupos (UTI, Cuidados mínimos) van antes de su primer sector,
+  // con sus sectores y subsectores debajo, corridos a la derecha.
+  const servicios = data.filter(o => o.categoria === 'servicio').map(o => o.valor);
+  const ind = n => ' '.repeat(n * 4);
+  const opts = [], puestos = new Set();
+  for(const v of servicios){
+    if(puestos.has(v)) continue;
+    const g = GRUPOS_SECTOR.find(x => x.miembros.includes(v));
+    const miembros = g ? g.miembros.filter(m => servicios.includes(m)) : [];
+    if(g && miembros.length > 1){
+      opts.push(`<option value="g:${g.clave}">${g.etiqueta}</option>`);
+      for(const m of miembros){
+        puestos.add(m);
+        const subs = SUBSECTORES[m] || [];
+        opts.push(`<option value="${m}">${ind(1)}${m}${subs.length ? ' (entera)' : ''}</option>`);
+        subs.forEach(x => opts.push(`<option value="sub:${x.clave}">${ind(2)}${x.etiqueta}</option>`));
+      }
+    } else {
+      puestos.add(v);
+      opts.push(`<option value="${v}">${v}</option>`);
+    }
+  }
+  $('fServicio').innerHTML = $('fServicio').options[0].outerHTML + opts.join('');
   cargar('fTurno','turno');
   // Servicios de la persona observada: los que tienen desglose van como grupo,
   // con una opción para ver el grupo completo y cada especialidad por separado.
@@ -2659,7 +2738,7 @@ function conIndicador(b, fn){
   finally { ({ bundle, UMBRAL_MEDIO, META, UMBRAL_ORO } = antes); }
 }
 
-const soloSector = rows => { const s = sectorActivo(); return rows.filter(r => !s || r.servicio === s); };
+const soloSector = rows => rows.filter(r => enSector(r));
 
 function opsDe(b, rows){
   const t = b.tipo || 'checklist';
@@ -2682,12 +2761,16 @@ function resumen(b, d){
   return conIndicador(b, () => {
     const t = b.tipo || 'checklist';
     const s = sectorActivo();
-    if(s && !b.propio && b.sectores && b.sectores.length && !b.sectores.includes(s))
-      return { estado:'na', valor:'—', detalle:`No se mide en ${s}`, serie:[] };
+    const sel = sectorElegido();
+    if(sel && !b.propio && b.sectores && b.sectores.length && !sel.servicios.some(x => b.sectores.includes(x)))
+      return { estado:'na', valor:'—', detalle:`No se mide en ${sel.etiqueta}`, serie:[] };
+    // Un subsector (UTI B1) no tiene cama en lo cargado por mes: ahí se usa el sector entero.
+    if(sel && sel.sub && (t === 'mensual' || t === 'tasa'))
+      return { estado:'na', valor:'—', detalle:`Se carga por mes: no se puede partir en ${sel.sub.clave}. Mirá ${sel.servicios[0]}.`, serie:[] };
 
     if(t === 'mensual' && b.calculo === 'razon'){
       const enMeses = filtroMeses();
-      const deSec = r => !s || r.servicio === s;
+      const deSec = r => enServicios(r.servicio);
       const todas = juntarRazon(b, (d.mensuales || []).filter(deSec), d.fuente || []);
       const dentro = todas.filter(x => enMeses(x.periodo));
       const porMes = new Map();
@@ -2701,7 +2784,7 @@ function resumen(b, d){
     }
     if(t === 'mensual' && b.calculo === 'porcentaje'){
       const enMeses = filtroMeses();
-      const sec = juntarNumDen((d.mensuales || []).filter(m => !s || m.servicio === s));
+      const sec = juntarNumDen((d.mensuales || []).filter(m => enServicios(m.servicio)));
       const dentro = sec.filter(g => enMeses(g.periodo));
       const serie = seriePct(expandir(sec));
       const menor = b.sentido === 'menor_mejor';
@@ -2728,7 +2811,7 @@ function resumen(b, d){
     }
     if(t === 'mensual'){
       const enMeses = filtroMeses();
-      const sec = (d.mensuales || []).filter(m => !s || m.servicio === s);
+      const sec = (d.mensuales || []).filter(m => enServicios(m.servicio));
       const dentro = sec.filter(m => enMeses(m.periodo));
       const total = dentro.reduce((a, m) => a + Number(m.valor), 0);
       const porMes = new Map();
@@ -2741,7 +2824,7 @@ function resumen(b, d){
     }
 
     if(t === 'tasa'){
-      const sectores = s ? [s] : (b.sectores && b.sectores.length ? b.sectores
+      const sectores = sectoresDeTasa(b.sectores && b.sectores.length ? b.sectores
                        : [...new Set((d.tasaDenom || []).map(x => x.servicio))]);
       const enMeses = filtroMeses();
       const evS = (d.tasaEventos || []).filter(e => sectores.includes(e.servicio));
