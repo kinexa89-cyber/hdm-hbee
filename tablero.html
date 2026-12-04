@@ -262,7 +262,8 @@ footer p.credito{margin-top:12px;padding-top:10px;border-top:1px solid var(--lin
 .tiEstado.alto{color:var(--verde)} .tiEstado.alto i{background:var(--verde)}
 .tiEstado.medio{color:var(--ambar)} .tiEstado.medio i{background:var(--ambar)}
 .tiEstado.bajo{color:var(--rojo)} .tiEstado.bajo i{background:var(--rojo)}
-.tiEstado.info,.tiEstado.razon{color:var(--azul-700)} .tiEstado.info i,.tiEstado.razon i{background:var(--azul-500)}
+.tiEstado.info,.tiEstado.razon,.tiEstado.actividad{color:var(--azul-700)} .tiEstado.info i,.tiEstado.razon i,.tiEstado.actividad i{background:var(--azul-500)}
+td.chico{font-size:.78rem;color:var(--tinta-suave)}
 .tiDetalle{font-size:.78rem;color:var(--tinta-suave)}
 .tiPie{display:flex;justify-content:space-between;align-items:center;gap:10px;border-top:1px solid var(--linea);
   padding-top:8px;margin-top:auto}
@@ -448,6 +449,45 @@ svg.spark circle.medio{fill:var(--ambar)} svg.spark circle.bajo{fill:var(--rojo)
       </div>
     </section>
 
+    <!-- 2f. Actividad académica: una carga por clase -->
+    <div id="panelActividad" class="oculto">
+      <div class="fila dos" style="margin-bottom:18px">
+        <section class="panel">
+          <h2>Por área</h2>
+          <p class="sub">Clases de cada área en el período</p>
+          <div id="actArea"></div>
+        </section>
+        <section class="panel">
+          <h2>Modalidad y tipo</h2>
+          <p class="sub">Presencial o virtual, clase teórica o taller</p>
+          <div id="actModalidad"></div>
+          <div id="actFormato" style="margin-top:18px"></div>
+        </section>
+      </div>
+      <div class="fila dos" style="margin-bottom:18px">
+        <section class="panel">
+          <h2>Docentes</h2>
+          <p class="sub" id="subDocentes">Quién dio más clases en el período</p>
+          <div id="actDocentes"></div>
+        </section>
+        <section class="panel">
+          <h2>Kinesiólogos no residentes</h2>
+          <p class="sub" id="subExternos">—</p>
+          <div id="actExternos"></div>
+        </section>
+      </div>
+      <section class="panel" style="margin-bottom:18px">
+        <h2>Clases del período</h2>
+        <p class="sub" id="subListado">—</p>
+        <div style="overflow-x:auto">
+          <table style="min-width:640px">
+            <thead><tr><th>Fecha</th><th>Clase</th><th>Docente</th><th>Área</th><th>Tipo</th><th>Modalidad</th><th>No residentes</th></tr></thead>
+            <tbody id="tablaClases"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+
     <!-- 3. Resto -->
     <div class="fila dos" id="filaHdm" style="margin-bottom:18px">
       <section class="panel">
@@ -553,6 +593,7 @@ let resultado = null;       // tasa de resultado de un bundle entero: { def, evs
 let eventos = [];           // eventos sueltos (extubaciones, por ejemplo)
 let mensuales = [];
 let fuenteRazon = [];       // numerador traído de otro conteo, para una razón         // conteos cargados mes a mes
+let actividades = [];       // clases de un indicador por clase (actividad académica)
 let catalogo = [];          // indicadores activos
 let bundle = null;          // el que se está mirando
 let gruposEstamento = {};   // 'Salud mental' -> Set de especialidades, para filtrar el grupo completo
@@ -989,6 +1030,23 @@ async function elegirBundle(clave){
       : compuesto ? 'Cumplimiento del bundle entero' : deGrupo ? 'Cumplimiento' : 'Cumplimiento del bundle') +
     ' mes a mes, últimos 12 meses. La línea punteada es el objetivo.';
 
+  // Actividad académica (una carga por clase): sin semáforo, sin sector, sin turno ni cama.
+  const act = tipo === 'actividad';
+  ver('panelActividad', act);
+  ver('panelSector', !act);
+  ver('fServicio', !act);
+  if(act){
+    ['referencia','panelMotivos','panelItems','panelCruce','panelDesglose','panelTurno','panelCama',
+     'fTurno','fCama','semaforo','medidor','pieMedidor','veredicto'].forEach(id => ver(id, false));
+    ver('panelMeses', true); ver('panelTendencia', true);
+    $('fTurno').value = ''; $('fCama').value = ''; $('fServicio').value = '';
+    $('cabezaMeses').closest('table').style.minWidth = '420px';
+    $('glosaHero').textContent = 'Clases dictadas en el período. Cada clase se carga una vez, con quién la dio, ' +
+      'el área, si fue presencial o virtual y si fue clase teórica o taller. No tiene meta: es un conteo.';
+    $('sinDatos').textContent = 'No hay clases cargadas en ese período.';
+    $('subTendencia').textContent = 'Clases por mes, últimos 12 meses.';
+  }
+
   ver('cargando', true); ver('contenido', false); ver('sinDatos', false);
   await actualizar();
 }
@@ -1006,6 +1064,7 @@ function pintarPeriodo(){
     : bundle.calculo === 'razon' ? pintarRazon() : pintarMensual();
   if(bundle.tipo === 'compuesto') return pintarCompuesto();
   if(bundle.tipo === 'tasa') return pintarTasa();
+  if(bundle.tipo === 'actividad') return pintarActividad();
   if(!bundle.propio) return pintarBundle();
 
   const rows = filtrar(filas);
@@ -1244,6 +1303,112 @@ function pintarCompuesto(){
   barras('porSector', agrupar(completas, 'servicio'));
   pintarCamas(completas);
   dibujarTendencia(completas);
+
+  $('pieActualizado').textContent =
+    'Actualizado ' + new Date().toLocaleString('es-AR',{ day:'2-digit', month:'2-digit', year:'numeric', hour:'2-digit', minute:'2-digit' });
+}
+
+/* ---------- Actividad académica: una carga por clase ---------- */
+// Lo que escribió la gente se muestra como texto, nunca como HTML.
+const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' })[c]);
+const MODALIDAD_TXT = { presencial:'Presencial', virtual:'Virtual' };
+const FORMATO_TXT = { teorica:'Clase teórica', taller:'Taller' };
+
+// Barras de cantidades: el largo es la parte sobre el total.
+function barrasConteo(destino, grupos, total){
+  $(destino).innerHTML = grupos.map(g => {
+    const p = total ? g.n / total * 100 : 0;
+    return `<div class="barra">
+      <div class="fila1"><span>${esc(g.nombre)}${g.extra ? ` <em>${g.extra}</em>` : ''}</span>` +
+      `<b>${g.n}${total ? ` <em>${Math.round(p)}%</em>` : ''}</b></div>
+      <div class="pista"><i style="width:${p}%"></i></div>
+    </div>`;
+  }).join('') || '<p class="sub">Sin datos.</p>';
+}
+
+// Cuenta por una clave; los nombres escritos a mano se juntan sin importar mayúsculas.
+function contarPor(lista, clave, nombre){
+  const m = new Map();
+  for(const x of lista){
+    const k = String(clave(x)).toLowerCase();
+    if(!m.has(k)) m.set(k, { nombre: nombre(x), n:0 });
+    m.get(k).n++;
+  }
+  return [...m.values()].sort((a, b) => b.n - a.n || a.nombre.localeCompare(b.nombre));
+}
+
+function pintarActividad(){
+  const clases = filtrar(actividades).slice().sort((a, b) => b.fecha.localeCompare(a.fecha) || a.clase.localeCompare(b.clase));
+
+  ver('cargando', false);
+  ver('sinDatos', clases.length === 0);
+  ver('contenido', clases.length > 0);
+  if(!clases.length) return;
+
+  const n = clases.length;
+  const docentes = contarPor(clases, a => a.docente, a => a.docente);
+  const conExt = clases.filter(a => a.hubo_externos);
+  $('adherencia').textContent = n.toLocaleString('es-AR');
+  $('adherencia').className = '';
+  $('adherenciaDetalle').textContent = `${n === 1 ? 'clase dictada' : 'clases dictadas'} · ` +
+    `${docentes.length} ${docentes.length === 1 ? 'docente' : 'docentes'} · ${conExt.length} con kinesiólogos no residentes`;
+
+  const areas = contarPor(clases, a => a.area, a => a.area_texto || a.area);
+  barrasConteo('actArea', areas, n);
+  barrasConteo('actModalidad', ['presencial','virtual'].map(k =>
+    ({ nombre: MODALIDAD_TXT[k], n: clases.filter(a => a.modalidad === k).length })), n);
+  barrasConteo('actFormato', ['teorica','taller'].map(k =>
+    ({ nombre: FORMATO_TXT[k], n: clases.filter(a => a.formato === k).length })), n);
+
+  $('subDocentes').textContent = docentes.length > 15
+    ? `Los 15 que más clases dieron, de ${docentes.length}`
+    : 'Quién dio más clases en el período';
+  barrasConteo('actDocentes', docentes.slice(0, 15), 0);
+  // En docentes el largo de la barra es contra el que más dio, no contra el total.
+  const tope = docentes[0] ? docentes[0].n : 1;
+  $('actDocentes').querySelectorAll('.pista i').forEach((i, k) => i.style.width = (docentes[k].n / tope * 100) + '%');
+
+  const oyentes = contarPor(conExt.flatMap(a => (a.externos || []).map(nom => ({ nom }))), x => x.nom, x => x.nom);
+  $('subExternos').textContent = conExt.length
+    ? `${conExt.length} de ${n} ${n === 1 ? 'clase tuvo' : 'clases tuvieron'} oyentes que no son residentes. Cuántas veces vino cada uno:`
+    : 'En ninguna clase del período hubo oyentes que no sean residentes.';
+  barrasConteo('actExternos', oyentes, 0);
+  const topeO = oyentes[0] ? oyentes[0].n : 1;
+  $('actExternos').querySelectorAll('.pista i').forEach((i, k) => i.style.width = (oyentes[k].n / topeO * 100) + '%');
+  if(!oyentes.length) $('actExternos').innerHTML = '';
+
+  // Mes a mes
+  const meses = [...new Set(clases.map(a => a.periodo))].sort().reverse();
+  $('subMeses').textContent = 'Clases de cada mes, por tipo, modalidad y con no residentes';
+  $('cabezaMeses').innerHTML = '<th>Mes</th><th class="num">Clases</th><th class="num">Teóricas</th>' +
+    '<th class="num">Talleres</th><th class="num">Virtuales</th><th class="num">Con no residentes</th>';
+  $('tablaMeses').innerHTML = meses.map(per => {
+    const m = clases.filter(a => a.periodo === per);
+    const c = f => m.filter(f).length;
+    return `<tr><td>${nombreMes(per)}</td><td class="num"><b>${m.length}</b></td>` +
+      `<td class="num">${c(a => a.formato === 'teorica')}</td><td class="num">${c(a => a.formato === 'taller')}</td>` +
+      `<td class="num">${c(a => a.modalidad === 'virtual')}</td><td class="num">${c(a => a.hubo_externos)}</td></tr>`;
+  }).join('');
+
+  // Listado
+  const MAX = 200;
+  $('subListado').textContent = n > MAX ? `Las ${MAX} más recientes, de ${n}` : 'De la más reciente a la más vieja';
+  $('tablaClases').innerHTML = clases.slice(0, MAX).map(a => `<tr>
+    <td style="white-space:nowrap">${a.fecha.split('-').reverse().join('/')}</td>
+    <td>${esc(a.clase)}</td><td>${esc(a.docente)}</td><td>${esc(a.area_texto || a.area)}</td>
+    <td>${FORMATO_TXT[a.formato] || ''}</td><td>${MODALIDAD_TXT[a.modalidad] || ''}</td>
+    <td class="chico">${a.externos && a.externos.length ? a.externos.map(esc).join(', ') : '—'}</td></tr>`).join('');
+
+  // Evolución: todas las clases (sin el recorte del período), últimos 12 meses.
+  const porMes = new Map();
+  soloSector(actividades).forEach(a => porMes.set(a.periodo, (porMes.get(a.periodo) || 0) + 1));
+  const ultimo = mesDe(new Date());
+  // Arranca en el primer mes con clases (hasta 12 meses atrás): antes de eso el indicador no se cargaba.
+  const primero = [...porMes.keys()].sort()[0] || ultimo;
+  const largo = Math.min(12, Math.max(1, mesesEntre(primero, ultimo)));
+  const serie = Array.from({ length: largo }, (_, i) => correrMes(ultimo, i - (largo - 1)))
+    .map(mes => ({ mes, r: porMes.get(mes) || 0 }));
+  dibujarTendenciaTasa(serie, null, v => String(Math.round(v)));
 
   $('pieActualizado').textContent =
     'Actualizado ' + new Date().toLocaleString('es-AR',{ day:'2-digit', month:'2-digit', year:'numeric', hour:'2-digit', minute:'2-digit' });
@@ -2223,8 +2388,8 @@ function diferencia(b, a, c){
   if(!a || !c || a.num === null || a.num === undefined || c.num === null || c.num === undefined
      || !isFinite(a.num) || !isFinite(c.num)) return null;
   const t = b.tipo || 'checklist';
-  const conteo = t === 'mensual' && b.calculo !== 'porcentaje' && b.calculo !== 'razon';
-  const neutro = t === 'mensual' && b.calculo !== 'porcentaje';          // conteo y razón no tienen semáforo
+  const conteo = (t === 'mensual' && b.calculo !== 'porcentaje' && b.calculo !== 'razon') || t === 'actividad';
+  const neutro = (t === 'mensual' && b.calculo !== 'porcentaje') || t === 'actividad';   // conteo y razón no tienen semáforo
   const menor = b.sentido === 'menor_mejor' || t === 'tasa' || b.calculo === 'smr';
   const esPct = !neutro && t !== 'tasa' && b.calculo !== 'smr';
   const dec = b.calculo === 'smr' ? 2 : conteo ? 0 : 1;
@@ -2296,7 +2461,9 @@ function pintarComparacion(){
   }
 
   const t = b.tipo || 'checklist';
-  const nota = t === 'mensual' && b.calculo !== 'porcentaje' && b.calculo !== 'razon'
+  const nota = t === 'actividad'
+    ? 'Es un conteo de clases: si los dos períodos no tienen el mismo largo, la diferencia refleja también eso.'
+    : t === 'mensual' && b.calculo !== 'porcentaje' && b.calculo !== 'razon'
     ? 'Es un conteo: si los dos períodos no tienen la misma cantidad de meses, la diferencia refleja también eso.'
     : (t === 'mensual' || t === 'tasa') ? 'Los datos mensuales entran por mes completo: se toman los meses que caen dentro de cada período.'
     : 'En porcentajes, la diferencia está en puntos (pts): de 70% a 75% son 5 pts.';
@@ -2431,6 +2598,10 @@ async function datosDe(b, forzar){
         .eq('bundle', b.fuente_bundle).in('item_clave', b.fuente_items || []).order('periodo');
       d.fuente = f || [];
     }
+  } else if(b.tipo === 'actividad'){
+    d.actividades = await bajarTodo('hdm_publico_actividades',
+      'bundle,fecha,periodo,servicio,docente,clase,modalidad,formato,area,area_texto,area_orden,hubo_externos,externos',
+      { columna:'bundle', valor:b.clave });
   } else if(!b.propio){
     const [regs, items] = await Promise.all([
       bajarTodo('hdm_publico_registros',
@@ -2457,6 +2628,7 @@ async function actualizar(){
   else if(b.tipo === 'compuesto'){ registros = d.registros; compuestos = d.compuestos; resultado = d.resultado; }
   else if(b.tipo === 'evento') eventos = d.eventos;
   else if(b.tipo === 'mensual'){ mensuales = d.mensuales; fuenteRazon = d.fuente || []; }
+  else if(b.tipo === 'actividad') actividades = d.actividades;
   else if(!b.propio){ registros = d.registros; itemsRegistro = d.itemsRegistro; }
 
   llenarCamas(fuenteActual());
@@ -2471,11 +2643,11 @@ let filtroEstado = '';
 function areaDe(b){ return b.area || (b.propio ? 'Higiene de manos' : 'Otros indicadores'); }
 
 const TIPO_CHIP = b => b.propio ? 'Observación' : ({ compuesto:'Bundle', checklist:'Control',
-  evento: b.calculo === 'smr' ? 'Score' : 'Por caso', tasa:'Tasa', mensual: b.calculo === 'porcentaje' || b.calculo === 'razon' ? 'Mensual' : 'Conteo' })[b.tipo || 'checklist'] || '';
+  evento: b.calculo === 'smr' ? 'Score' : 'Por caso', tasa:'Tasa', actividad:'Por clase', mensual: b.calculo === 'porcentaje' || b.calculo === 'razon' ? 'Mensual' : 'Conteo' })[b.tipo || 'checklist'] || '';
 
 const ESTADO_TXT = { oro:'Excelencia', alto:'En meta', medio:'Atención', bajo:'Fuera de meta',
                      sindatos:'Sin datos en el período', na:'No se mide en este sector', info:'Conteo mensual',
-                     razon:'Razón mensual' };
+                     razon:'Razón mensual', actividad:'Sin meta' };
 const grupoEstado = e => e === 'oro' || e === 'alto' ? 'ok' : e === 'medio' ? 'atencion' : e === 'bajo' ? 'fuera' : 'otros';
 
 // Corre una cuenta con los umbrales y el sentido de otro indicador, sin tocar el que está abierto.
@@ -2540,6 +2712,19 @@ function resumen(b, d){
       const meses = new Set(dentro.map(g => g.periodo)).size;
       return { estado:clase(p), valor:fmt(p), num:p, meta,
                detalle:`${num.toLocaleString('es-AR')} de ${den.toLocaleString('es-AR')} · ${meses} ${meses === 1 ? 'mes' : 'meses'}`, serie };
+    }
+    if(t === 'actividad'){
+      const todas = soloSector(d.actividades || []);
+      const dentro = filtrar(d.actividades || []);
+      const porMes = new Map();
+      todas.forEach(a => porMes.set(a.periodo, (porMes.get(a.periodo) || 0) + 1));
+      const serie = [...porMes.entries()].sort((a, c) => a[0].localeCompare(c[0])).slice(-6).map(([mes, v]) => ({ mes, v }));
+      if(!dentro.length) return { estado:'sindatos', valor:'—', detalle:'Sin clases cargadas en el período', serie };
+      const docentes = new Set(dentro.map(a => a.docente.toLowerCase())).size;
+      const conExt = dentro.filter(a => a.hubo_externos).length;
+      return { estado:'actividad', valor:dentro.length.toLocaleString('es-AR'), num:dentro.length,
+               unidad: dentro.length === 1 ? 'clase' : 'clases', serie,
+               detalle:`${docentes} ${docentes === 1 ? 'docente' : 'docentes'} · ${conExt} con no residentes` };
     }
     if(t === 'mensual'){
       const enMeses = filtroMeses();

@@ -41,7 +41,7 @@ input,select{font-family:inherit;font-size:16px}
 .tarjeta h2{margin:0 0 4px;font-size:1.05rem;font-weight:600}
 .tarjeta p.ayuda{margin:0 0 20px;color:var(--tinta-suave);font-size:.875rem}
 label{display:block;font-size:.8rem;color:var(--tinta-suave);margin-bottom:6px}
-input[type=text],input[type=password],select{width:100%;padding:13px 14px;border:1px solid var(--linea);
+input[type=text],input[type=password],input[type=date],select{width:100%;padding:13px 14px;border:1px solid var(--linea);
   border-radius:var(--radio);background:var(--superficie);color:var(--tinta)}
 input:focus,select:focus,button:focus-visible{outline:3px solid rgba(27,127,184,.35);outline-offset:1px;border-color:var(--azul-500)}
 .campo{margin-bottom:16px}
@@ -172,6 +172,10 @@ ul.cargas{list-style:none;margin:0;padding:0}
 ul.cargas li{padding:10px 0;border-bottom:1px solid var(--linea);font-size:.85rem;display:flex;justify-content:space-between;gap:12px}
 ul.cargas li span{color:var(--tinta-suave);white-space:nowrap}
 .vacio{font-size:.85rem;color:var(--tinta-suave);padding:6px 0}
+.externo{display:flex;gap:6px;margin-bottom:6px}
+.externo input{flex:1}
+.externo button{flex:0 0 44px;border:1px solid var(--linea);background:var(--superficie);color:var(--tinta-suave);border-radius:var(--radio);font-size:1.1rem}
+ul.cargas li div small{display:block;color:var(--tinta-suave);font-size:.78rem;margin-top:2px}
 
 /* pestañas */
 .pestanas{display:flex;gap:6px;margin-bottom:18px}
@@ -329,6 +333,64 @@ ul.reinicios li span{color:var(--tinta-suave);white-space:nowrap}
           <h3>Meses ya cargados</h3>
           <p>Si elegís uno que ya está, la app te avisa antes de tocarlo.</p>
           <div id="listaMeses"></div>
+        </div>
+      </div>
+
+      <div id="pasoActividad" class="oculto">
+        <div class="bloque">
+          <h3 id="tituloActividad">Cargar una clase</h3>
+          <p id="pistaActividad">Una carga por cada clase dictada.</p>
+          <div class="campo">
+            <label for="inFechaAct">Fecha</label>
+            <input id="inFechaAct" type="date">
+          </div>
+          <div class="campo">
+            <label for="inDocente">Quién la dio</label>
+            <input id="inDocente" type="text" autocomplete="off" autocapitalize="words" placeholder="Apellido y Nombre">
+          </div>
+          <div class="campo">
+            <label for="inClase">Nombre de la clase</label>
+            <input id="inClase" type="text" autocomplete="off" placeholder="Por ejemplo: Destete de la ventilación mecánica">
+          </div>
+          <div class="item">
+            <h4>Modalidad</h4>
+            <div class="grilla" id="grillaModalidad">
+              <button class="opcion" data-valor="presencial">Presencial</button>
+              <button class="opcion" data-valor="virtual">Virtual</button>
+            </div>
+          </div>
+          <div class="item">
+            <h4>Tipo</h4>
+            <div class="grilla" id="grillaFormato">
+              <button class="opcion" data-valor="teorica">Clase teórica</button>
+              <button class="opcion" data-valor="taller">Taller</button>
+            </div>
+          </div>
+          <div class="item">
+            <h4>Área</h4>
+            <div class="grilla" id="grillaArea"></div>
+          </div>
+          <div class="item">
+            <h4>¿Entre los oyentes hubo kinesiólogos no residentes?</h4>
+            <div class="grilla" id="grillaExternos">
+              <button class="opcion" data-valor="si">Sí</button>
+              <button class="opcion" data-valor="no">No</button>
+            </div>
+            <div class="subgrupo oculto" id="cajaExternos">
+              <p>¿Quiénes? Apellido y Nombre, uno por renglón.</p>
+              <div id="listaExternos"></div>
+              <button class="boton secundario" id="btnOtroExterno" style="margin-top:8px;padding:11px">+ Agregar otro</button>
+            </div>
+          </div>
+          <p class="aviso oculto" id="avisoActividad"></p>
+          <button id="btnGuardarAct" class="boton" style="margin-top:16px">Guardar clase</button>
+        </div>
+
+        <div class="bloque">
+          <h3>Clases que cargaste</h3>
+          <p>Las últimas 30. Si te equivocaste en una, avisale a un administrador.</p>
+          <ul class="cargas" id="listaActividades"></ul>
+          <p class="vacio oculto" id="sinActividades">Todavía no cargaste ninguna clase.</p>
         </div>
       </div>
 
@@ -718,7 +780,7 @@ $('btnSalir').addEventListener('click', async () => {
   ficha = null; ctx = { turno:null, servicio:null }; cama = null;
   bundle = null; misBundles = []; itemsBundle = []; selItems = {};
   selEvento = { exito:null, motivo:null }; camposMes = []; motivos = [];
-  ver('pasoMensual', false); ver('migas', false);
+  ver('pasoMensual', false); ver('pasoActividad', false); ver('migas', false);
   $('inClave').value = ''; $('inDni').value = '';
   ver('pasoCarga', false); ver('pasoContexto', true);
   irA('observar');
@@ -798,23 +860,26 @@ async function cargarBundles(){
 
 /* ---- Mis indicadores: una tarjeta por indicador, con lo cargado hoy ---- */
 const TIPO_CHIP = b => b.propio ? 'Observación' : ({ checklist:'Control', evento:'Por caso',
-  tasa:'Por evento', mensual:'Mensual' })[b.tipo || 'checklist'] || '';
+  tasa:'Por evento', mensual:'Mensual', actividad:'Por clase' })[b.tipo || 'checklist'] || '';
 const COMO = b => b.propio ? 'Una observación por persona, momentos 1 y 5'
   : b.calculo === 'porcentaje' ? 'Una vez por mes: cuántos cumplen sobre cuántos'
   : b.calculo === 'razon' ? 'Una vez por mes, un sector por vez'
   : ({ checklist:'Un control por cama en cada ronda', evento:'Un registro por cada paciente',
-       tasa:'Solo cuando sucede', mensual:'Una vez por mes, un sector por vez' })[b.tipo || 'checklist'] || '';
+       tasa:'Solo cuando sucede', mensual:'Una vez por mes, un sector por vez',
+       actividad:'Una carga por cada clase dictada' })[b.tipo || 'checklist'] || '';
 
 async function hoyPorIndicador(){
   const hoy = hoyISO();
-  const [obs, evs, regs] = await Promise.all([
+  const [obs, evs, regs, acts] = await Promise.all([
     misBundles.some(b => b.propio)
       ? db.from('hdm_observaciones').select('fecha').eq('fecha', hoy) : { data:[] },
     db.from('hdm_eventos').select('bundle').eq('fecha', hoy),
-    db.from('hdm_registros').select('bundle').eq('fecha', hoy)
+    db.from('hdm_registros').select('bundle').eq('fecha', hoy),
+    misBundles.some(b => b.tipo === 'actividad')
+      ? db.from('hdm_actividades').select('bundle').gte('creado', new Date(hoy + 'T00:00:00').toISOString()) : { data:[] }
   ]);
   const n = {};
-  (evs.data || []).concat(regs.data || []).forEach(r => n[r.bundle] = (n[r.bundle] || 0) + 1);
+  (evs.data || []).concat(regs.data || [], acts.data || []).forEach(r => n[r.bundle] = (n[r.bundle] || 0) + 1);
   misBundles.filter(b => b.propio).forEach(b => n[b.clave] = (obs.data || []).length);
 
   // Mensuales: cuántos sectores del mes pasado faltan cargar.
@@ -835,7 +900,7 @@ async function mostrarMisIndicadores(){
   bundle = null;
   $('subtituloApp').textContent = TITULO_APP;
   ver('migas', false);
-  ver('pasoContexto', false); ver('pasoCarga', false); ver('pasoMensual', false);
+  ver('pasoContexto', false); ver('pasoCarga', false); ver('pasoMensual', false); ver('pasoActividad', false);
   ver('pasoBundle', true);
   window.scrollTo({ top:0 });
 
@@ -917,14 +982,18 @@ async function elegirBundle(clave){
   if(tipo === 'evento') await prepararEvento();
   if(tipo === 'tasa') await prepararTasa();
 
+  // Mensual y por clase no piden turno ni sector: van directo a su formulario.
+  const sinRonda = tipo === 'mensual' || tipo === 'actividad';
   ver('pasoBundle', false); ver('pasoCarga', false);
   ver('pasoMensual', tipo === 'mensual');
-  ver('pasoContexto', tipo !== 'mensual');
+  ver('pasoActividad', tipo === 'actividad');
+  ver('pasoContexto', !sinRonda);
   window.scrollTo({ top:0 });
   if(tipo === 'mensual') await prepararMensual();
+  if(tipo === 'actividad') return prepararActividad();
 
   // Si ya venía de una ronda (mismo turno y un sector que este indicador usa), se sigue de largo.
-  if(tipo !== 'mensual' && ctx.turno && ctx.servicio && permitidos.includes(ctx.servicio)){
+  if(!sinRonda && ctx.turno && ctx.servicio && permitidos.includes(ctx.servicio)){
     $('inTurno').value = ctx.turno; $('inServicio').value = ctx.servicio;
     comenzarRonda();
   }
@@ -1091,6 +1160,120 @@ async function guardarMes(pisar){
   await cargarMesesCargados();
   window.scrollTo({ top:0, behavior:'smooth' });
 }
+
+/* ================= Indicadores por clase (actividad académica) ================= */
+let selAct = { modalidad:null, formato:null, area:null, externos:null };
+const MODALIDAD_TXT = { presencial:'Presencial', virtual:'Virtual' };
+const FORMATO_TXT = { teorica:'Clase teórica', taller:'Taller' };
+let areasAct = [];
+
+async function prepararActividad(){
+  ocultarAviso('avisoActividad');
+  $('tituloActividad').textContent = bundle.nombre;
+  $('pistaActividad').textContent = 'Una carga por cada clase dictada. Escribí los nombres como Apellido y Nombre.';
+  $('inFechaAct').max = hoyISO();
+  const { data } = await db.from('hdm_bundle_items')
+    .select('clave,texto,orden').eq('bundle', bundle.clave).eq('tipo', 'area').eq('activo', true).order('orden');
+  areasAct = data || [];
+  $('grillaArea').innerHTML = areasAct
+    .map(a => `<button class="opcion" data-valor="${a.clave}">${a.texto}</button>`).join('');
+  limpiarActividad(true);
+  await cargarMisActividades();
+}
+
+function filaExterno(valor){
+  const d = document.createElement('div');
+  d.className = 'externo';
+  d.innerHTML = `<input type="text" autocomplete="off" autocapitalize="words" placeholder="Apellido y Nombre">` +
+                `<button type="button" aria-label="Quitar">×</button>`;
+  d.querySelector('input').value = valor || '';
+  $('listaExternos').appendChild(d);
+  return d;
+}
+
+function limpiarActividad(todo){
+  selAct = { modalidad:null, formato:null, area:null, externos:null };
+  ['grillaModalidad','grillaFormato','grillaArea','grillaExternos']
+    .forEach(id => $(id).querySelectorAll('.opcion').forEach(b => b.classList.remove('elegida')));
+  $('listaExternos').innerHTML = '';
+  ver('cajaExternos', false);
+  $('inClase').value = '';
+  // Fecha y docente se mantienen entre cargas: lo habitual es cargar varias clases seguidas del mismo día.
+  if(todo){ $('inFechaAct').value = hoyISO(); $('inDocente').value = ''; }
+}
+
+[['grillaModalidad','modalidad'], ['grillaFormato','formato'], ['grillaArea','area']].forEach(([id, campo]) => {
+  $(id).addEventListener('click', e => {
+    const b = e.target.closest('.opcion'); if(!b) return;
+    elegir($(id), b);
+    selAct[campo] = b.dataset.valor;
+  });
+});
+
+$('grillaExternos').addEventListener('click', e => {
+  const b = e.target.closest('.opcion'); if(!b) return;
+  elegir($('grillaExternos'), b);
+  selAct.externos = b.dataset.valor === 'si';
+  ver('cajaExternos', selAct.externos);
+  if(selAct.externos && !$('listaExternos').children.length) filaExterno().querySelector('input').focus();
+});
+$('btnOtroExterno').addEventListener('click', () => filaExterno().querySelector('input').focus());
+$('listaExternos').addEventListener('click', e => {
+  const b = e.target.closest('button'); if(!b) return;
+  b.closest('.externo').remove();
+  if(!$('listaExternos').children.length) filaExterno();
+});
+
+$('btnGuardarAct').addEventListener('click', async () => {
+  ocultarAviso('avisoActividad');
+  const fecha = $('inFechaAct').value;
+  const docente = $('inDocente').value.trim().replace(/\s+/g, ' ');
+  const clase = $('inClase').value.trim().replace(/\s+/g, ' ');
+  const externos = [...$('listaExternos').querySelectorAll('input')]
+    .map(i => i.value.trim().replace(/\s+/g, ' ')).filter(Boolean);
+
+  if(!fecha) return mostrarAviso('avisoActividad', 'Falta la fecha.');
+  if(fecha > hoyISO()) return mostrarAviso('avisoActividad', 'Esa fecha todavía no llegó.');
+  if(!docente) return mostrarAviso('avisoActividad', 'Falta quién dio la clase.');
+  if(!clase) return mostrarAviso('avisoActividad', 'Falta el nombre de la clase.');
+  if(!selAct.modalidad) return mostrarAviso('avisoActividad', 'Falta marcar si fue presencial o virtual.');
+  if(!selAct.formato) return mostrarAviso('avisoActividad', 'Falta marcar si fue clase teórica o taller.');
+  if(!selAct.area) return mostrarAviso('avisoActividad', 'Falta elegir el área.');
+  if(selAct.externos === null) return mostrarAviso('avisoActividad', 'Falta responder si hubo kinesiólogos no residentes entre los oyentes.');
+  if(selAct.externos && !externos.length) return mostrarAviso('avisoActividad', 'Escribí quiénes fueron los kinesiólogos no residentes.');
+
+  $('btnGuardarAct').disabled = true; $('btnGuardarAct').textContent = 'Guardando…';
+  const { error } = await db.rpc('hdm_guardar_actividad', {
+    p_bundle: bundle.clave, p_fecha: fecha, p_docente: docente, p_clase: clase,
+    p_modalidad: selAct.modalidad, p_formato: selAct.formato, p_area: selAct.area,
+    p_externos: selAct.externos ? externos : null
+  });
+  $('btnGuardarAct').disabled = false; $('btnGuardarAct').textContent = 'Guardar clase';
+  if(error) return mostrarAviso('avisoActividad', 'No se pudo guardar: ' + error.message);
+
+  limpiarActividad(false);
+  toast('Clase guardada');
+  await cargarMisActividades();
+  window.scrollTo({ top:0, behavior:'smooth' });
+});
+
+async function cargarMisActividades(){
+  const { data, error } = await db.from('hdm_actividades')
+    .select('fecha,docente,clase,modalidad,formato,area,externos')
+    .eq('bundle', bundle.clave).eq('observador_id', (await db.auth.getUser()).data.user?.id)
+    .order('fecha', { ascending:false }).order('creado', { ascending:false }).limit(30);
+  if(error) return;
+  const lista = data || [];
+  ver('sinActividades', !lista.length);
+  const area = c => (areasAct.find(a => a.clave === c) || {}).texto || c;
+  $('listaActividades').innerHTML = lista.map(a => `<li><div>${esc(a.clase)}` +
+    `<small>${esc(a.docente)} · ${area(a.area)} · ${FORMATO_TXT[a.formato]} · ${MODALIDAD_TXT[a.modalidad]}` +
+    `${a.externos && a.externos.length ? ` · ${a.externos.length} ${a.externos.length === 1 ? 'oyente no residente' : 'oyentes no residentes'}` : ''}</small></div>` +
+    `<span>${fechaLegible(a.fecha)}</span></li>`).join('');
+}
+
+// Lo que escribe la gente se muestra como texto, nunca como HTML.
+function esc(t){ return String(t ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' })[c]); }
 
 /* ================= Indicadores por evento ================= */
 async function prepararEvento(){
@@ -1507,7 +1690,7 @@ function limpiarFormulario(){
 async function refrescarCargas(){
   if(!bundle) return;
 
-  if(bundle.tipo === 'mensual') return;   // ahí manda la lista de meses cargados
+  if(bundle.tipo === 'mensual' || bundle.tipo === 'actividad') return;   // tienen su propia lista
 
   const { data, error } = bundle.propio
     ? await db.from('hdm_observaciones')
@@ -1684,11 +1867,13 @@ async function cargarTotales(){
     const { count } = b.propio ? await contar('hdm_publico')
       : tipo === 'mensual' ? await contar('hdm_mensual').eq('bundle', b.clave)
       : tipo === 'evento' || tipo === 'tasa' ? await contar('hdm_eventos').eq('bundle', b.clave)
+      : tipo === 'actividad' ? await contar('hdm_publico_actividades').eq('bundle', b.clave)
       : await contar('hdm_publico_registros').eq('bundle', b.clave);
     const n = count ?? 0;
     const [uno, varios] = b.propio ? ['observación', 'observaciones']
       : tipo === 'mensual' ? ['mes cargado', 'meses cargados']
       : tipo === 'evento' || tipo === 'tasa' ? ['evento', 'eventos']
+      : tipo === 'actividad' ? ['clase', 'clases']
       : ['control', 'controles'];
     const que = n === 1 ? uno : varios;
     filas.push(`<div class="resumen" style="margin:0 0 6px;padding:0;border:0">
