@@ -96,11 +96,15 @@ main{padding:16px;max-width:640px;margin:0 auto}
 .area{margin:0 0 22px}
 .area > h3{display:flex;align-items:baseline;gap:8px;margin:0 0 9px;font-size:.92rem;font-weight:600}
 .area > h3 span{font-size:.78rem;font-weight:400;color:var(--tinta-suave)}
-.grillaInd{display:grid;grid-template-columns:1fr;gap:10px}
-@media (min-width:560px){ .grillaInd{grid-template-columns:1fr 1fr} }
-.tarjetaInd{background:var(--superficie);border:1px solid var(--linea);border-radius:12px;padding:14px;
-  display:flex;flex-direction:column;gap:5px;text-align:left;color:inherit;width:100%;font:inherit;cursor:pointer}
-.tarjetaInd:active{border-color:var(--azul-500);transform:scale(.99)}
+.grillaInd{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.tarjetaInd{background:var(--superficie);border:1px solid var(--linea);border-radius:12px;padding:10px 9px;
+  aspect-ratio:1;min-width:0;display:flex;flex-direction:column;justify-content:space-between;gap:6px;
+  text-align:left;color:inherit;width:100%;font:inherit;cursor:pointer;overflow:hidden}
+.tarjetaInd:active{border-color:var(--azul-500);transform:scale(.97)}
+.tarjetaInd b{font-size:.8rem;font-weight:600;line-height:1.22;overflow-wrap:anywhere;hyphens:auto;
+  display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+.tarjetaInd .tiHoy{font-size:.7rem;gap:5px;line-height:1.2}
+.tarjetaInd .tiHoy i{flex:0 0 7px;width:7px;height:7px}
 .tiCabeza{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
 .tiCabeza b{font-size:1rem;font-weight:600;line-height:1.25}
 .chipTipo{font-size:.66rem;font-weight:600;padding:3px 8px;border-radius:6px;background:var(--azul-050);
@@ -868,6 +872,15 @@ const COMO = b => b.propio ? 'Una observación por persona, momentos 1 y 5'
        tasa:'Solo cuando sucede', mensual:'Una vez por mes, un sector por vez',
        actividad:'Una carga por cada clase dictada' })[b.tipo || 'checklist'] || '';
 
+// Cada indicador cae en uno de tres grupos según cada cuánto se carga.
+const FRECUENCIA = b => b.propio || (b.tipo || 'checklist') === 'checklist' ? 'diario'
+  : b.tipo === 'mensual' ? 'mensual' : 'evento';
+const FRECUENCIAS = [
+  { clave:'diario',  nombre:'Diarios' },
+  { clave:'evento',  nombre:'Por evento' },
+  { clave:'mensual', nombre:'Mensuales' }
+];
+
 async function hoyPorIndicador(){
   const hoy = hoyISO();
   const [obs, evs, regs, acts] = await Promise.all([
@@ -905,32 +918,29 @@ async function mostrarMisIndicadores(){
   window.scrollTo({ top:0 });
 
   const pintar = (hoy) => {
-    const areas = [];
-    misBundles.forEach(b => {
-      let a = areas.find(x => x.nombre === b.area);
-      if(!a){ a = { nombre:b.area, items:[] }; areas.push(a); }
-      a.items.push(b);
-    });
-    $('listaBundles').innerHTML = areas.map(a => `
-      <section class="area"><h3>${a.nombre}<span>${a.items.length}</span></h3>
-      <div class="grillaInd">${a.items.map(b => {
+    // Primero los diarios, después los que se cargan cuando pasa algo, al final los mensuales.
+    const grupos = FRECUENCIAS
+      .map(g => ({ ...g, items: misBundles.filter(b => FRECUENCIA(b) === g.clave) }))
+      .filter(g => g.items.length);
+    $('listaBundles').innerHTML = grupos.map(g => `
+      <section class="area"><h3>${g.nombre}<span>${g.items.length}</span></h3>
+      <div class="grillaInd">${g.items.map(b => {
         let estado = '<div class="tiHoy"><i></i>…</div>';
         if(hoy){
           if(b.tipo === 'mensual'){
             const f = hoy.falta[b.clave];
+            const mes = f ? f.mes.charAt(0).toUpperCase() + f.mes.slice(1, 3) : '';
             estado = !f ? '' : f.faltan
-              ? `<div class="tiHoy falta"><i></i>Falta ${f.mes} en ${f.faltan} de ${f.total} ${f.total === 1 ? 'sector' : 'sectores'}</div>`
-              : `<div class="tiHoy hecho"><i></i>${f.mes.charAt(0).toUpperCase() + f.mes.slice(1)} completo</div>`;
+              ? `<div class="tiHoy falta"><i></i>${mes}: faltan ${f.faltan}/${f.total}</div>`
+              : `<div class="tiHoy hecho"><i></i>${mes} completo</div>`;
           } else {
             const c = hoy.n[b.clave] || 0;
-            estado = c ? `<div class="tiHoy hecho"><i></i>${c} ${c === 1 ? 'carga' : 'cargas'} hoy</div>`
-                       : '<div class="tiHoy"><i></i>Sin cargas hoy</div>';
+            estado = c ? `<div class="tiHoy hecho"><i></i>${c} hoy</div>`
+                       : '<div class="tiHoy"><i></i>Sin cargas</div>';
           }
         }
-        return `<button class="tarjetaInd" data-clave="${b.clave}">
-          <div class="tiCabeza"><b>${b.nombre}</b><span class="chipTipo">${TIPO_CHIP(b)}</span></div>
-          <div class="tiComo">${COMO(b)}</div>
-          <div class="tiPie">${estado}<small>Cargar →</small></div>
+        return `<button class="tarjetaInd" data-clave="${b.clave}" title="${b.nombre} · ${COMO(b)}">
+          <b>${b.nombre}</b>${estado}
         </button>`;
       }).join('')}</div></section>`).join('');
 
