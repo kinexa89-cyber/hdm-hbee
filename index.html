@@ -118,6 +118,13 @@ main{padding:16px;max-width:640px;margin:0 auto}
 .tiHoy.hecho{color:var(--ok)} .tiHoy.hecho i{background:var(--ok)}
 .tiHoy.falta{color:#E3A83D} .tiHoy.falta i{background:#E3A83D}
 .tiPie small{font-size:.85rem;font-weight:600;color:var(--azul-700);white-space:nowrap}
+/* recordatorio de los primeros días del mes */
+.recordatorio{border:1px solid #6B4F1A;background:rgba(227,168,61,.10);border-radius:12px;padding:12px 14px;margin:0 0 18px}
+.recordatorio b{display:block;font-size:.92rem;color:#E3A83D;margin-bottom:3px}
+.recordatorio p{margin:0 0 9px;font-size:.82rem;color:var(--tinta-suave)}
+.recordatorio .chips{display:flex;flex-wrap:wrap;gap:6px}
+.recordatorio button{border:1px solid #6B4F1A;background:transparent;color:var(--tinta);border-radius:999px;
+  padding:7px 12px;font-size:.8rem}
 /* migas: siempre a mano para volver */
 .migas{display:flex;align-items:center;gap:10px;margin:0 0 16px}
 .migas button{flex:0 0 auto;display:inline-flex;align-items:center;gap:4px;padding:8px 12px;border-radius:9px;
@@ -176,6 +183,13 @@ textarea{color:var(--tinta);width:100%;padding:12px;border:1px solid var(--linea
 ul.cargas{list-style:none;margin:0;padding:0}
 ul.cargas li{padding:10px 0;border-bottom:1px solid var(--linea);font-size:.85rem;display:flex;justify-content:space-between;gap:12px}
 ul.cargas li span{color:var(--tinta-suave);white-space:nowrap}
+ul.cargas li .lado{display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+ul.cargas li .borrar{border:1px solid var(--peligro-borde);background:transparent;color:var(--peligro-texto);
+  border-radius:8px;padding:5px 10px;font-size:.75rem}
+ul.cargas li .borrar[disabled]{opacity:.5}
+.pistaCargas{margin:-4px 0 10px;font-size:.8rem;color:var(--tinta-suave)}
+label.todos{display:flex;align-items:center;gap:8px;font-size:.82rem;color:var(--tinta-suave);margin:0 0 8px}
+label.todos input{width:18px;height:18px}
 .vacio{font-size:.85rem;color:var(--tinta-suave);padding:6px 0}
 .externo{display:flex;gap:6px;margin-bottom:6px}
 .externo input{flex:1}
@@ -313,6 +327,7 @@ ul.reinicios li span{color:var(--tinta-suave);white-space:nowrap}
           <h2>Mis indicadores</h2>
           <p id="resumenHoy">Tocá el que vas a cargar.</p>
         </div>
+        <div id="recordatorioMes" class="recordatorio oculto"></div>
         <div id="listaBundles"></div>
       </div>
 
@@ -393,7 +408,8 @@ ul.reinicios li span{color:var(--tinta-suave);white-space:nowrap}
 
         <div class="bloque">
           <h3>Clases que cargaste</h3>
-          <p>Las últimas 30. Si te equivocaste en una, avisale a un administrador.</p>
+          <p>Las de los últimos 60 días. Si te equivocaste en una, borrala y volvé a cargarla bien.</p>
+          <label class="todos oculto"><input type="checkbox" class="verTodos"> Ver las de todos (administrador)</label>
           <ul class="cargas" id="listaActividades"></ul>
           <p class="vacio oculto" id="sinActividades">Todavía no cargaste ninguna clase.</p>
         </div>
@@ -547,8 +563,11 @@ ul.reinicios li span{color:var(--tinta-suave);white-space:nowrap}
           <b id="contador">0</b>
           <span id="contadorTexto">observaciones cargadas hoy</span>
         </div>
+        <p class="pistaCargas" id="pistaCargas"></p>
+        <label class="todos oculto"><input type="checkbox" class="verTodos"> Ver las de todos (administrador)</label>
         <ul class="cargas" id="listaCargas"></ul>
         <p class="vacio oculto" id="sinCargas">Todavía no cargaste ninguna hoy.</p>
+        <button class="boton secundario oculto" id="btnMasCargas" style="margin-top:10px">Ver más</button>
       </div>
     </section>
 
@@ -786,7 +805,7 @@ $('btnSalir').addEventListener('click', async () => {
   bundle = null; misBundles = []; itemsBundle = []; selItems = {};
   selEvento = { exito:null, motivo:null }; camposMes = []; motivos = [];
   // Si el teléfono es compartido, el que entra después no hereda nada de lo que quedó marcado.
-  limpiarFormulario();
+  limpiarFormulario(); verTodas = false;
   ver('pasoMensual', false); ver('pasoActividad', false); ver('migas', false);
   $('inClave').value = ''; $('inDni').value = '';
   ver('pasoCarga', false); ver('pasoContexto', true);
@@ -989,7 +1008,7 @@ const ICONO_POR_NOMBRE = [
   [/\bvaa\b|\barm\b|ventilac|respirador|destete|weaning|\bvni\b/, 'respirador'],
   [/navm|neumonia|pulmon|sdra/, 'pulmones']
 ];
-const sinTildes = s => (s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+const sinTildes = s => (s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 function iconoDe(b){
   const n = sinTildes(b.nombre);
   const hallado = ICONO_POR_NOMBRE.find(([re]) => re.test(n));
@@ -1070,6 +1089,7 @@ async function mostrarMisIndicadores(){
         </button>`;
       }).join('')}</div></section>`).join('');
 
+    if(hoy) pintarRecordatorio(hoy);
     if(hoy){
       const total = Object.values(hoy.n).reduce((a, x) => a + x, 0);
       $('resumenHoy').textContent = total
@@ -1081,6 +1101,26 @@ async function mostrarMisIndicadores(){
   try { pintar(await hoyPorIndicador()); } catch(e){ console.error(e); }
 }
 
+// Del 1 al 5 de cada mes: aviso de los mensuales que todavía no tienen cargado el mes anterior.
+const DIAS_RECORDATORIO = 5;
+function pintarRecordatorio(hoy){
+  const dia = new Date().getDate();
+  const faltan = misBundles.filter(b => b.tipo === 'mensual' && hoy.falta[b.clave] && hoy.falta[b.clave].faltan);
+  ver('recordatorioMes', dia <= DIAS_RECORDATORIO && faltan.length > 0);
+  if(dia > DIAS_RECORDATORIO || !faltan.length) return;
+  const mes = hoy.falta[faltan[0].clave].mes;
+  const quedan = DIAS_RECORDATORIO - dia;
+  $('recordatorioMes').innerHTML = `<b>Falta cargar ${mes}</b>` +
+    `<p>${quedan ? `Tenés tiempo hasta el ${DIAS_RECORDATORIO}, quedan ${quedan} ${quedan === 1 ? 'día' : 'días'}.` : 'Hoy es el último día para cargarlo.'} ` +
+    `Tocá el indicador para completarlo.</p><div class="chips">` +
+    faltan.map(b => { const f = hoy.falta[b.clave];
+      return `<button data-clave="${b.clave}">${esc(b.nombre)} · ${f.faltan === f.total ? 'sin cargar' : `faltan ${f.faltan} de ${f.total}`}</button>`; }).join('') +
+    '</div>';
+}
+$('recordatorioMes').addEventListener('click', e => {
+  const b = e.target.closest('button[data-clave]'); if(b) elegirBundle(b.dataset.clave);
+});
+
 $('listaBundles').addEventListener('click', e => {
   const b = e.target.closest('.tarjetaInd'); if(!b) return;
   elegirBundle(b.dataset.clave);
@@ -1088,6 +1128,7 @@ $('listaBundles').addEventListener('click', e => {
 $('btnMisIndicadores').addEventListener('click', () => { limpiarFormulario(); mostrarMisIndicadores(); });
 
 async function elegirBundle(clave){
+  cargasVisibles = 40;
   bundle = misBundles.find(b => b.clave === clave);
   if(!bundle) return;
 
@@ -1394,6 +1435,12 @@ $('btnGuardarAct').addEventListener('click', async () => {
 });
 
 async function cargarMisActividades(){
+  if(await traerCargas()){
+    ver('sinActividades', !ultimasCargas.length);
+    cargasVisibles = 200;
+    pintarCargas('listaActividades');
+    return;
+  }
   const { data, error } = await db.from('hdm_actividades')
     .select('fecha,docente,clase,modalidad,formato,area,externos')
     .eq('bundle', bundle.clave).eq('observador_id', (await db.auth.getUser()).data.user?.id)
@@ -1823,10 +1870,90 @@ function limpiarFormulario(){
 }
 
 /* ---- Cargas de hoy ---- */
+/* ---- Cargas hechas: las propias de los últimos 60 días, con la opción de borrar ----
+   Si la base todavía no tiene la función nueva (sql/corregir-cargas.sql), se usa la lista vieja de hoy. */
+const DIAS_CORREGIR = 60;
+let verTodas = false;      // administrador: ver también las cargas de los demás
+let cargasVisibles = 40;
+let ultimasCargas = [];
+
+function textoCarga(o){
+  if(o.tabla === 'actividades') return esc(o.clase) + `<small>${esc(o.docente)}</small>`;
+  const lugar = esc(o.cama || o.servicio || '');
+  if(o.tabla === 'observaciones') return `${esc(o.estamento)} · ${lugar}`;
+  if(o.tabla === 'eventos'){
+    if(bundle.tipo === 'tasa') return `${lugar} · ${esc((motivos.find(m => m.clave === o.motivo) || {}).texto || '')}`;
+    return `${lugar} · ${esc(((o.exito ? bundle.etiqueta_si : bundle.etiqueta_no) || '').toLowerCase())}`;
+  }
+  return lugar;
+}
+
+function pintarCargas(destino){
+  const lista = ultimasCargas.slice(0, cargasVisibles);
+  $(destino).innerHTML = lista.map((o, i) => {
+    const cuando = new Date(o.creado);
+    const hora = cuando.toLocaleTimeString('es-AR', { hour:'2-digit', minute:'2-digit' });
+    const dia = o.fecha === hoyISO() ? 'hoy' : fechaLegible(o.fecha);
+    const quien = verTodas && !o.mio ? ` · ${esc(o.quien || 'otra persona')}` : '';
+    return `<li><div>${textoCarga(o)}<small>${dia}${o.turno ? ' · ' + esc(o.turno.toLowerCase()) : ''} · cargada ${hora}${quien}</small></div>
+      <div class="lado">${o.puede_borrar ? `<button class="borrar" data-i="${i}">Borrar</button>` : '<span>más de 60 días</span>'}</div></li>`;
+  }).join('');
+  if(destino === 'listaCargas') ver('btnMasCargas', ultimasCargas.length > cargasVisibles);
+}
+
+async function traerCargas(){
+  const { data, error } = await db.rpc('hdm_mis_cargas',
+    { p_bundle: bundle.clave, p_dias: DIAS_CORREGIR, p_todos: verTodas });
+  if(error) return null;
+  ultimasCargas = data || [];
+  document.querySelectorAll('label.todos').forEach(l => l.classList.toggle('oculto', !ficha.es_admin));
+  document.querySelectorAll('.verTodos').forEach(c => c.checked = verTodas);
+  return ultimasCargas;
+}
+
+async function borrarCarga(destino, i){
+  const o = ultimasCargas[i]; if(!o) return;
+  const que = textoCarga(o).replace(/<small>/, ' · ').replace(/<[^>]+>/g, '');
+  const dia = o.fecha === hoyISO() ? 'de hoy' : 'del ' + fechaLegible(o.fecha);
+  if(!confirm(`¿Borrar esta carga ${dia}?\n\n${que}${!o.mio ? `\nLa cargó ${o.quien || 'otra persona'}.` : ''}\n\n` +
+              'Se borra de los indicadores. Si estaba mal, después la volvés a cargar bien.')) return;
+  const { data, error } = await db.rpc('hdm_borrar_carga', { p_tabla: o.tabla, p_id: o.id, p_motivo: null });
+  if(error) return toast(error.message, true);
+  toast(data || 'Carga borrada');
+  if(destino === 'listaActividades') cargarMisActividades(); else refrescarCargas();
+}
+
+['listaCargas', 'listaActividades'].forEach(id => $(id).addEventListener('click', e => {
+  const b = e.target.closest('button.borrar'); if(!b) return;
+  b.disabled = true;
+  borrarCarga(id, Number(b.dataset.i)).finally(() => { b.disabled = false; });
+}));
+document.querySelectorAll('.verTodos').forEach(c => c.addEventListener('change', () => {
+  verTodas = c.checked; cargasVisibles = 40;
+  if(bundle && bundle.tipo === 'actividad') cargarMisActividades(); else refrescarCargas();
+}));
+$('btnMasCargas').addEventListener('click', () => { cargasVisibles += 40; pintarCargas('listaCargas'); });
+
 async function refrescarCargas(){
   if(!bundle) return;
 
   if(bundle.tipo === 'mensual' || bundle.tipo === 'actividad') return;   // tienen su propia lista
+
+  if(await traerCargas()){
+    const hoy = ultimasCargas.filter(o => o.mio && new Date(o.creado).toDateString() === new Date().toDateString()).length;
+    const [uno, varios] = bundle.propio ? ['observación cargada hoy', 'observaciones cargadas hoy']
+      : bundle.tipo === 'evento' || bundle.tipo === 'tasa' ? ['carga hecha hoy', 'cargas hechas hoy']
+      : ['control cargado hoy', 'controles cargados hoy'];
+    $('contador').textContent = hoy;
+    $('contadorTexto').textContent = hoy === 1 ? uno : varios;
+    $('pistaCargas').textContent = verTodas
+      ? `Las de todos, de los últimos ${DIAS_CORREGIR} días.`
+      : `Las tuyas de los últimos ${DIAS_CORREGIR} días. Si te equivocaste en una, borrala y volvé a cargarla bien.`;
+    ver('sinCargas', ultimasCargas.length === 0);
+    $('sinCargas').textContent = `No hay cargas en los últimos ${DIAS_CORREGIR} días.`;
+    pintarCargas('listaCargas');
+    return;
+  }
 
   const { data, error } = bundle.propio
     ? await db.from('hdm_observaciones')

@@ -39,7 +39,7 @@ main{max-width:1180px;margin:0 auto;padding:20px}
 
 /* filtros */
 .filtros{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:22px}
-.filtros select{
+.filtros select,.exportar select{
   padding:9px 12px;border:1px solid var(--linea);border-radius:9px;background:var(--superficie);
   font-family:inherit;font-size:.85rem;color:var(--tinta);flex:1 1 150px;min-width:0
 }
@@ -233,6 +233,12 @@ footer p.credito{margin-top:12px;padding-top:10px;border-top:1px solid var(--lin
 .estados button b{margin-left:auto;font-weight:600;font-variant-numeric:tabular-nums;padding-left:8px}
 .estados button.activo{background:var(--azul-050);border-color:var(--azul-050);font-weight:600}
 .lateral .filtros{flex-direction:column;margin:0 0 18px}
+.exportar{margin-top:20px;padding-top:14px;border-top:1px solid var(--linea)}
+.exportar p{margin:0 0 9px;font-size:.78rem;color:var(--tinta-suave)}
+.exportar select{width:100%;margin-bottom:8px}
+.exportar button{width:100%;padding:11px;border-radius:9px;border:1px solid var(--azul-500);background:var(--azul-050);
+  color:var(--tinta);font:inherit;font-size:.88rem;font-weight:600;cursor:pointer}
+.exportar button[disabled]{opacity:.6;cursor:wait}
 .lateral .filtros select{flex:0 0 auto;width:100%}
 
 .area{margin:0 0 26px}
@@ -321,6 +327,12 @@ svg.spark circle.medio{fill:var(--ambar)} svg.spark circle.bajo{fill:var(--rojo)
       <div id="lugarFiltros"></div>
       <div class="rotulo">Filtrar</div>
       <div class="estados" id="estados"></div>
+      <div class="exportar">
+        <div class="rotulo">Sala de Situación</div>
+        <p>La planilla de indicadores de UTI, mes a mes, con lo cargado en la app.</p>
+        <select id="anioExport" aria-label="Año de la planilla"></select>
+        <button id="btnExportar">Descargar Excel</button>
+      </div>
     </aside>
     <div id="gruposInicio"></div>
   </div>
@@ -2856,7 +2868,7 @@ const ICONO_POR_NOMBRE = [
   [/\bvaa\b|\barm\b|ventilac|respirador|destete|weaning|\bvni\b/, 'respirador'],
   [/navm|neumonia|pulmon|sdra/, 'pulmones']
 ];
-const sinTildes = s => (s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+const sinTildes = s => (s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 function iconoDe(b){
   const n = sinTildes(b.nombre);
   const hallado = ICONO_POR_NOMBRE.find(([re]) => re.test(n));
@@ -2939,7 +2951,7 @@ function resumen(b, d){
       const num = dentro.reduce((a, g) => a + g.num, 0), den = dentro.reduce((a, g) => a + g.den, 0);
       const p = pct(num, den);
       const meses = new Set(dentro.map(g => g.periodo)).size;
-      return { estado:clase(p), valor:fmt(p), num:p, meta,
+      return { estado:clase(p), valor:fmt(p), num:p, meta, fNum:num, fDen:den,
                detalle:`${num.toLocaleString('es-AR')} de ${den.toLocaleString('es-AR')} · ${meses} ${meses === 1 ? 'mes' : 'meses'}`, serie };
     }
     if(t === 'actividad'){
@@ -2984,7 +2996,7 @@ function resumen(b, d){
       const unidad = b.unidad || 'días';
       if(r === null) return { estado:'sindatos', valor:'—', detalle:`Faltan los ${unidad} del período`, serie,
                               meta:`meta: ${textoMeta(b.meta)}` };
-      return { estado:claseTasa(r, Number(b.meta)), valor:fmtTasa(r), num:r, unidad:`por ${porCada.toLocaleString('es-AR')} ${unidad}`,
+      return { estado:claseTasa(r, Number(b.meta)), valor:fmtTasa(r), num:r, fNum:R.total.n, fDen:R.total.dias, porCada, unidad:`por ${porCada.toLocaleString('es-AR')} ${unidad}`,
                detalle:`${R.total.n} ${R.total.n === 1 ? 'evento' : 'eventos'} en ${R.total.dias.toLocaleString('es-AR')} ${unidad}`,
                serie, meta:`meta: ${textoMeta(b.meta)}` };
     }
@@ -2997,6 +3009,7 @@ function resumen(b, d){
       const meta = `meta: menos de ${fmtSMR(META)}`;
       if(R.smr === null) return { estado:'sindatos', valor:'—', detalle:'Sin egresos con SAPS II en el período', serie:porMes, meta };
       return { estado:claseSMR(R.smr), valor:fmtSMR(R.smr), num:R.smr, unidad:'SMR', meta, serie:porMes,
+               saps:R.saps, obs:R.obs, fNum:R.muertes, fDen:R.n,
                detalle:`${R.muertes} de ${R.n} fallecidos · se esperaban ${R.esperadas.toFixed(1).replace('.', ',')}` };
     }
     const base = filasDe(b, d);
@@ -3017,7 +3030,7 @@ function resumen(b, d){
       : t === 'compuesto' ? `${si} de ${n} ${n === 1 ? 'cama-día completa' : 'camas-día completas'}`
       : t === 'evento' ? `${si} de ${n} ${n === 1 ? 'caso' : 'casos'} · ${menor ? (b.etiqueta_no ? cuentaTxt(b) : 'fallida') : minus(b.etiqueta_si || 'cumple')}`
       : `${si} de ${n} controles cumplidos`;
-    return { estado:clase(p), valor:fmt(p), num:p, detalle, serie, meta };
+    return { estado:clase(p), valor:fmt(p), num:p, fNum:si, fDen:n, detalle, serie, meta };
   });
 }
 
@@ -3116,6 +3129,145 @@ async function cargarInicio(forzar){
     if(!bundle) pintarInicio();
   }));
 }
+
+/* ================= Planilla de Sala de Situación =================
+   Se usa la planilla original como molde (plantilla-sala-situacion.xlsx, sin datos) y se completa
+   cada mes con lo cargado en la app. Cada fila del molde se busca por su "Indicador N°" (columna A);
+   el indicador de la app que va en cada fila se reconoce por el nombre. Lo que la app no mide queda en blanco. */
+const FILAS_SALA = [
+  { n:1,  re:/barotrauma/ },
+  { n:2,  re:/prono/ },
+  { n:3,  re:/reintub|extubac/, no:/no programada/, tipo:'evento' },
+  { n:4,  re:/\bpic\b|presion intracrane/ },
+  { n:5,  re:/mortalidad.*(tec|encefalo|craneal)/ },
+  { n:6,  re:/dauci|debilidad/ },
+  { n:7,  re:/\bacv\b|cerebro ?vascular|presion arterial/ },
+  { n:8,  re:/bacteriem|\bcvc\b|cateter/ },
+  { n:9,  re:/navm|neumonia/, tipo:'tasa' },
+  { n:10, re:/sepsis|antibiot/ },
+  { n:11, re:/hemocult/ },
+  { n:12, re:/delir/ },
+  { n:15, re:/monitoriz.*donante|donante potencial/ },
+  { n:13, re:/donante real|muerte encefalica/ },
+  { n:14, re:/tejido/ },
+  { n:16, re:/tromboemb|profilaxis/ },
+  { n:17, re:/limitacion|\blet\b/ },
+  { n:18, re:/consentimiento/ },
+  { n:19, re:/registros? de enfermeria/ },
+  { n:20, smr:true, como:'saps' },     // promedio del puntaje SAPS II del mes
+  { n:23, smr:true, como:'real' },     // mortalidad real: fallecidos / egresos
+  { n:21, re:/investigac/ },
+  { n:22, re:/retraso|demora.*alta/ },
+  { n:25, re:/ocupac/ }
+];
+const MESES_SALA = ['ENE','FEB','MAR','ABR','MAY','JUN','JUL','AGO','SEP','OCT','NOV','DIC'];
+
+function indicadorDeFila(f, usados){
+  return catalogo.find(b => {
+    if(usados.has(b.clave) && !f.smr) return false;
+    if(f.smr) return b.calculo === 'smr';
+    if(b.calculo === 'smr' || b.tipo === 'compuesto') return false;
+    if(f.tipo && b.tipo !== f.tipo) return false;
+    const n = sinTildes(b.nombre);
+    return f.re.test(n) && !(f.no && f.no.test(n));
+  });
+}
+
+// Lo que va en la celda FÓRMULA y en la celda TOTAL de un mes.
+function celdasSala(f, b, r){
+  if(!r || r.estado === 'na' || r.estado === 'sindatos') return null;
+  const red = (v, d = 2) => v === null || v === undefined || !isFinite(v) ? null : Math.round(v * 10 ** d) / 10 ** d;
+  if(f.como === 'saps') return r.saps === null || r.saps === undefined ? null : { formula:'SAPSII', total:red(r.saps, 1) };
+  if(f.como === 'real') return r.fDen ? { formula:`${r.fNum}/${r.fDen}*100`, total:red(r.obs) } : null;
+  if(b.tipo === 'tasa') return { formula:`${r.fNum}/${r.fDen}*${r.porCada || 1000}`, total:red(r.num) };
+  if(r.fDen !== undefined) return { formula:`${r.fNum}/${r.fDen}*100`, total:red(r.num) };
+  return { formula:'', total:red(r.num) };   // conteo (proyectos de investigación, por ejemplo)
+}
+
+let excelJs = null;
+function cargarExcelJs(){
+  return excelJs || (excelJs = new Promise((ok, mal) => {
+    const sc = document.createElement('script');
+    sc.src = 'https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js';
+    sc.onload = () => ok(window.ExcelJS);
+    sc.onerror = () => { excelJs = null; mal(new Error('No se pudo cargar el generador de Excel.')); };
+    document.head.appendChild(sc);
+  }));
+}
+
+async function exportarSala(){
+  const anio = Number($('anioExport').value);
+  const btn = $('btnExportar');
+  btn.disabled = true; btn.textContent = 'Armando la planilla…';
+  try {
+    const [ExcelJS, molde] = await Promise.all([
+      cargarExcelJs(),
+      fetch('plantilla-sala-situacion.xlsx', { cache:'no-cache' }).then(r => { if(!r.ok) throw new Error('No se encontró la planilla molde.'); return r.arrayBuffer(); })
+    ]);
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(molde);
+    const ws = wb.worksheets[0];
+
+    // Sector: la planilla es de Terapia Intensiva. Si arriba está elegida una UTI se usa esa; si no, las tres juntas.
+    const elegido = sectorElegido();
+    const esUti = elegido && elegido.servicios.every(x => x.startsWith('UTI'));
+    const sector = esUti ? elegido.valor : 'g:UTI';
+    const etiqueta = esUti ? elegido.etiqueta : 'UTI (A + B + C)';
+
+    ws.getCell('A1').value = `Servicio de Terapia Intensiva · ${etiqueta}`;
+    ws.getCell('A3').value = `     AÑO: ${anio}`;
+    MESES_SALA.forEach((m, i) => { ws.getCell(3, 6 + i * 2).value = `${m}-${String(anio).slice(2)}`; });
+
+    // Fila de cada "Indicador N°".
+    const filaDe = new Map();
+    ws.eachRow((row, nr) => { const v = row.getCell(1).value; if(typeof v === 'number' && !filaDe.has(v)) filaDe.set(v, nr); });
+
+    // Hasta el último mes cerrado: el mes en curso todavía no está completo.
+    const hoy = new Date();
+    const ultimo = anio < hoy.getFullYear() ? 12 : anio === hoy.getFullYear() ? hoy.getMonth() : 0;
+
+    const usados = new Set(), llenos = [];
+    for(const f of FILAS_SALA){
+      const b = indicadorDeFila(f, usados);
+      const nr = filaDe.get(f.n);
+      if(!b || !nr) continue;
+      usados.add(b.clave);
+      const d = await datosDe(b, false);
+      let algo = false;
+      for(let m = 1; m <= ultimo; m++){
+        const per = `${anio}-${String(m).padStart(2, '0')}`;
+        const r = conSector(sector, () => conRango(rangoDe('mesesp', { mes: per }), () => resumen(b, d)));
+        const c = celdasSala(f, b, r);
+        if(!c) continue;
+        ws.getCell(nr, 6 + (m - 1) * 2).value = c.formula;
+        ws.getCell(nr, 7 + (m - 1) * 2).value = c.total;
+        algo = true;
+      }
+      if(algo) llenos.push(f.n);
+    }
+
+    const buf = await wb.xlsx.writeBuffer();
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([buf], { type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+    a.download = `Indicadores UTI ${anio} - ${etiqueta.replace(/[()+]/g, '').replace(/\s+/g, ' ').trim()}.xlsx`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    btn.textContent = llenos.length ? `Listo: ${llenos.length} indicadores completados` : 'Listo (sin datos para ese año)';
+  } catch(e){
+    console.error(e);
+    btn.textContent = 'No se pudo armar: ' + e.message;
+  } finally {
+    btn.disabled = false;
+    setTimeout(() => { btn.textContent = 'Descargar Excel'; }, 4000);
+  }
+}
+(() => {
+  const a = new Date().getFullYear();
+  // En los primeros meses del año lo habitual es cerrar el anterior: se lo ofrece primero.
+  const anios = new Date().getMonth() < 2 ? [a - 1, a, a - 2] : [a, a - 1, a - 2];
+  $('anioExport').innerHTML = anios.map(x => `<option value="${x}">${x}</option>`).join('');
+})();
+$('btnExportar').addEventListener('click', exportarSala);
 
 $('estados').addEventListener('click', e => {
   const b = e.target.closest('button'); if(!b) return;
