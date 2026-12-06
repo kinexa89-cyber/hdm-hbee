@@ -238,7 +238,23 @@ footer p.credito{margin-top:12px;padding-top:10px;border-top:1px solid var(--lin
 .area{margin:0 0 26px}
 .area > h3{display:flex;align-items:baseline;gap:8px;margin:0 0 10px;font-size:.95rem;font-weight:600}
 .area > h3 span{font-size:.78rem;font-weight:400;color:var(--tinta-suave)}
-.grillaInd{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+.grillaInd{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+@media (min-width:640px){ .grillaInd{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px} }
+/* tarjeta cuadrada: dibujito, valor con el color del semáforo y nombre */
+.tarjetaInd.cuadro{aspect-ratio:1;padding:10px 9px;gap:4px}
+.cuadro .tqArriba{display:flex;justify-content:space-between;align-items:flex-start}
+.tiIcono{width:27px;height:27px;flex:0 0 auto;color:var(--azul-700)}
+.cuadro .tqPunto{width:9px;height:9px;border-radius:50%;background:var(--tinta-suave);margin-top:2px}
+.cuadro .tqPunto.oro{background:var(--oro)} .cuadro .tqPunto.alto{background:var(--verde)}
+.cuadro .tqPunto.medio{background:var(--ambar)} .cuadro .tqPunto.bajo{background:var(--rojo)}
+.cuadro .tqPunto.info,.cuadro .tqPunto.razon,.cuadro .tqPunto.actividad{background:var(--azul-500)}
+.cuadro .tiValor{margin-top:auto;flex-direction:column;align-items:flex-start;gap:1px;min-width:0}
+.cuadro .tiValor strong{font-size:1.35rem}
+.cuadro .tiValor span{font-size:.64rem;line-height:1.2;overflow-wrap:anywhere}
+.cuadro .esqueleto{height:1.35rem;margin-top:auto}
+.cuadro b.tqNombre{font-size:.74rem;font-weight:600;line-height:1.22;overflow-wrap:anywhere;hyphens:auto;
+  display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+.cuadro .tqCambio{font-size:.66rem;font-weight:600;white-space:nowrap}
 .tarjetaInd{background:var(--superficie);border:1px solid var(--linea);border-radius:12px;padding:14px 14px 11px;
   display:flex;flex-direction:column;gap:6px;text-align:left;cursor:pointer;color:inherit;text-decoration:none;min-width:0;
   transition:border-color .15s,transform .15s}
@@ -2719,6 +2735,129 @@ const resumenes = new Map();   // clave -> lo que muestra su tarjeta
 const resumenesB = new Map();  // lo mismo, en el período con el que se compara
 let filtroEstado = '';
 
+/* ---- Dibujitos de cada indicador: se eligen por el nombre, así un indicador nuevo ya sale con el suyo ---- */
+const ICONOS = {
+  // dos manos lavándose bajo una canilla
+  manos: '<g transform="translate(9.2 14) rotate(-28)"><path d="M-2.6 7V-3.5a2.6 2.6 0 0 1 5.2 0V7M-2.6 1.5l-2-1.8a1.3 1.3 0 0 0-1.9 1.8l3.9 4.3"/></g>' +
+         '<g transform="translate(14.8 14) rotate(28) scale(-1 1)"><path d="M-2.6 7V-3.5a2.6 2.6 0 0 1 5.2 0V7M-2.6 1.5l-2-1.8a1.3 1.3 0 0 0-1.9 1.8l3.9 4.3"/></g>' +
+         '<circle cx="12" cy="4" r="1.6"/><circle cx="7.5" cy="4.5" r="1"/><circle cx="16.5" cy="4.5" r="1"/><path d="M4 21.5h16"/>',
+  // cama con la cabecera levantada
+  cabecera: '<path d="M2.5 19.5h19"/><path d="M3.5 19.5V9"/><path d="M20.5 19.5V14"/><path d="M3.5 15.5h17"/>' +
+            '<path d="M5 15.5 11 9.5h1.5"/><circle cx="8.6" cy="9.2" r="1.6"/><path d="M11.5 12.5H20"/>' +
+            '<path d="M14 6.5a3.5 3.5 0 0 1 3 1.7"/><text x="15.6" y="6" font-size="4.2" stroke="none" fill="currentColor">30°</text>',
+  // boca con el tubo fijado
+  boca: '<path d="M5 12c2-2.8 4.5-3.6 7-1.8 2.5-1.8 5-1 7 1.8-2 3-4.5 4.3-7 4.3S7 15 5 12z"/><path d="M5 12h14"/>' +
+        '<path d="M1.5 10.5l3.5 1.5M1.5 13.5 5 12M22.5 10.5 19 12M22.5 13.5 19 12"/><path d="M12 12V2.5"/><path d="M10 4.5h4"/>',
+  // manómetro del balón
+  manometro: '<circle cx="12" cy="11" r="7.5"/><path d="M12 11l3.6-3"/><circle cx="12" cy="11" r="1" fill="currentColor"/>' +
+             '<path d="M7.2 11h1.2M15.6 11h1.2M12 6.2v1.2"/><path d="M12 18.5V22"/><path d="M9 22h6"/>',
+  // luna con zetas
+  sedacion: '<path d="M19 14.5A7.5 7.5 0 1 1 10 4.5a6 6 0 0 0 9 10z"/><path d="M14.5 3.5h3.5l-3.5 4h3.5"/><path d="M19.5 9h2.5l-2.5 2.6H22"/>',
+  // pulmones
+  pulmones: '<path d="M12 3.5v7"/><path d="M12 10.5c-1 0-2 .8-2.5 1.8"/><path d="M12 10.5c1 0 2 .8 2.5 1.8"/>' +
+            '<path d="M9.5 7.5C7 7.5 3 12 3 17.5c0 1.6 1.1 2.5 2.4 2.5 2 0 4.1-1 4.1-3.4V9a1.5 1.5 0 0 0-0-1.5z"/>' +
+            '<path d="M14.5 7.5C17 7.5 21 12 21 17.5c0 1.6-1.1 2.5-2.4 2.5-2 0-4.1-1-4.1-3.4V9z"/>',
+  // pulmón con un estallido (barotrauma)
+  barotrauma: '<g transform="translate(-1 3) scale(.8)"><path d="M12 3.5v7"/><path d="M9.5 7.5C7 7.5 3 12 3 17.5c0 1.6 1.1 2.5 2.4 2.5 2 0 4.1-1 4.1-3.4V9"/>' +
+              '<path d="M14.5 7.5C17 7.5 21 12 21 17.5c0 1.6-1.1 2.5-2.4 2.5-2 0-4.1-1-4.1-3.4V9"/></g>' +
+              '<path d="M18.5 1.8l.8 2.4 2.4-1-1.3 2.2 2.3 1-2.5.6.7 2.4-2.1-1.4-1.4 2.1-.3-2.6-2.5.2 1.9-1.7-1.6-2z"/>',
+  // tubo endotraqueal saliendo
+  tubo: '<path d="M4 4.5h4.5a2.5 2.5 0 0 1 2.5 2.5v8.5a4 4 0 0 0 4 4h5"/><path d="M4 7.5h3"/><ellipse cx="11" cy="13" rx="2.2" ry="1.4"/>' +
+        '<path d="M17 16.5l3 3-3 3"/>',
+  // persona boca abajo en la cama (prono)
+  prono: '<path d="M2.5 18.5h19"/><path d="M3 18.5v-3h18v3"/><path d="M5 18.5v2M19 18.5v2"/><circle cx="5.8" cy="11.4" r="2.1"/>' +
+         '<path d="M8.3 13.2c2.6-1.4 5.6-1.6 8.4-1.2l3.3.6"/><path d="M11 12.5l1.3 3"/><path d="M4.2 13.3l1.4 2.2"/>',
+  // brazo con bíceps (fuerza muscular)
+  musculo: '<path d="M4 20c0-6 1.5-10 4.5-13l2-2.5c.7-.8 2-.6 2.4.4l.4 1-2.3 2.4"/><path d="M8.5 12.5c1.5-2.2 4.5-3 7-2 2.8 1.1 4.5 3.7 4.5 6.5 0 1.8-1.2 3-3 3H4"/>' +
+           '<path d="M11 15.5c1.4-.9 3-1 4.5-.3"/>',
+  // catéter venoso con un germen
+  cateter: '<path d="M3 21l6.5-6.5"/><path d="M8 13l3 3"/><path d="M9.5 14.5l3-3a2 2 0 0 0 0-2.8l-.2-.2a2 2 0 0 0-2.8 0l-3 3"/>' +
+           '<circle cx="17" cy="7" r="3"/><path d="M17 2.5v1.5M17 10v1.5M12.5 7H14M20 7h1.5M13.8 3.8l1 1M19.2 9.2l1 1M20.2 3.8l-1 1M14.8 9.2l-1 1"/>',
+  // tubo de hemocultivo
+  hemocultivo: '<path d="M9 3h6"/><path d="M10 3v14.5a2 2 0 0 0 4 0V3"/><path d="M10 11h4"/><path d="M10 14h4"/>' +
+               '<path d="M18.5 6c0 1.2-.8 2-1.7 2s-1.6-.8-1.6-2c0-1 1.6-3 1.6-3s1.7 2 1.7 3z"/>',
+  // curita
+  curita: '<rect x="2.5" y="8.5" width="19" height="7" rx="3.5" transform="rotate(-35 12 12)"/>' +
+          '<rect x="8.8" y="9.6" width="6.4" height="4.8" rx="1" transform="rotate(-35 12 12)"/>' +
+          '<circle cx="11.2" cy="11.3" r=".4" fill="currentColor"/><circle cx="12.8" cy="12.7" r=".4" fill="currentColor"/>',
+  // birrete
+  birrete: '<path d="M2 9l10-4.5L22 9l-10 4.5z"/><path d="M6 11v4.5c0 1.7 2.7 3 6 3s6-1.3 6-3V11"/><path d="M22 9v6"/><circle cx="22" cy="16" r=".8" fill="currentColor"/>',
+  // estetoscopio
+  estetoscopio: '<path d="M5 3v5a4.5 4.5 0 0 0 9 0V3"/><path d="M4 3h2M13 3h2"/><path d="M9.5 12.5v2a5 5 0 0 0 10 0v-1.5"/><circle cx="19.5" cy="10.5" r="2.2"/>',
+  // corazón con electro
+  corazon: '<path d="M12 20.5S3 15 3 9a4.5 4.5 0 0 1 9-1.2A4.5 4.5 0 0 1 21 9c0 6-9 11.5-9 11.5z"/><path d="M5 12h3.5l1.5-2.5 2 5 1.5-2.5H19"/>',
+  // cerebro
+  cerebro: '<path d="M9 4.5a3 3 0 0 0-3 2.6A3 3 0 0 0 4 12a3 3 0 0 0 1.3 4.8A3 3 0 0 0 9 19.5a2.5 2.5 0 0 0 3-1V6a2.5 2.5 0 0 0-3-1.5z"/>' +
+           '<path d="M15 4.5a3 3 0 0 1 3 2.6A3 3 0 0 1 20 12a3 3 0 0 1-1.3 4.8A3 3 0 0 1 15 19.5a2.5 2.5 0 0 1-3-1"/><path d="M8.5 9.5c1 0 1.8.5 2.3 1.3M15.5 13c-1 0-1.8.5-2.3 1.3"/>',
+  // cápsula
+  capsula: '<rect x="2.5" y="8" width="19" height="8" rx="4" transform="rotate(-40 12 12)"/><path d="M9.4 8.9l5.2 6.2" />',
+  // globo con pregunta (delirium)
+  delirium: '<path d="M4 5.5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-9l-4.5 3.5v-3.5H4a1 1 0 0 1-1-1v-10a1 1 0 0 1 1-1z"/>' +
+            '<path d="M10 9.5a2 2 0 1 1 2.8 1.8c-.5.3-.8.7-.8 1.2"/><circle cx="12" cy="14.8" r=".5" fill="currentColor"/>',
+  // corazón en una mano (donación)
+  donante: '<path d="M12 12.5s-4.5-2.7-4.5-6a2.3 2.3 0 0 1 4.5-.8 2.3 2.3 0 0 1 4.5.8c0 3.3-4.5 6-4.5 6z"/>' +
+           '<path d="M2.5 15.5H6l3.5 1.5h4a1.5 1.5 0 0 1 0 3H9"/><path d="M13.5 18.5l5.4-2.3a1.6 1.6 0 0 1 1.6 2.7L14.5 22H6.5l-4-1.5"/>',
+  // jeringa
+  jeringa: '<path d="M18 2.5l3.5 3.5"/><path d="M19.8 4.2L15.5 8.5"/><path d="M17 10l-3-3"/><path d="M15.5 8.5l-9 9-2 .5.5-2 9-9"/>' +
+           '<path d="M4.5 19.5l-2 2"/><path d="M10 11l1.5 1.5M8 13l1.5 1.5"/>',
+  // hoja firmada
+  documento: '<path d="M14 2.5H6.5a1.5 1.5 0 0 0-1.5 1.5v16a1.5 1.5 0 0 0 1.5 1.5h11a1.5 1.5 0 0 0 1.5-1.5V7.5z"/><path d="M14 2.5v5h5"/>' +
+             '<path d="M8 11h8M8 14h5"/><path d="M8 18.5c1-1.5 1.8-1.5 2.2-.4.3.9.9.9 1.6 0 .6-.8 1.3-.6 2.2.4"/>',
+  // planilla con tilde
+  planilla: '<rect x="5" y="4" width="14" height="17.5" rx="1.5"/><path d="M9 2.5h6v3H9z"/><path d="M8.5 11l1.5 1.5 2.5-2.5"/><path d="M14 11.5h2"/>' +
+            '<path d="M8.5 16l1.5 1.5 2.5-2.5"/><path d="M14 16.5h2"/>',
+  // matraz
+  matraz: '<path d="M9.5 2.5h5"/><path d="M10 2.5v6L4.5 18.5A2 2 0 0 0 6.3 21.5h11.4a2 2 0 0 0 1.8-3L14 8.5v-6"/><path d="M7.2 14.5h9.6"/>' +
+          '<circle cx="10.5" cy="17.5" r=".6" fill="currentColor"/><circle cx="13.5" cy="16.8" r=".6" fill="currentColor"/>',
+  // cama con reloj (espera de cama)
+  camaReloj: '<path d="M2.5 20.5h12"/><path d="M3 20.5V12M14 20.5V16H3"/><circle cx="6" cy="14" r="1.4"/><path d="M8.5 16v-2h5.5"/>' +
+             '<circle cx="17.5" cy="7.5" r="4.5"/><path d="M17.5 5.3v2.2l1.6 1.2"/>',
+  // respirador (onda de presión)
+  respirador: '<rect x="3" y="3.5" width="18" height="13" rx="2"/><path d="M5.5 12.5h2l1.5-5h3l1 5h5.5"/><path d="M9 20.5h6"/><path d="M12 16.5v4"/>',
+  // genérico: gráfico
+  grafico: '<path d="M3.5 20.5h17"/><rect x="5" y="12" width="3" height="6" rx=".5"/><rect x="10.5" y="7" width="3" height="11" rx=".5"/>' +
+           '<rect x="16" y="10" width="3" height="8" rx=".5"/>'
+};
+
+// Del más específico al más general: el primero que coincide gana.
+const ICONO_POR_NOMBRE = [
+  [/higiene de manos|lavado de manos|\bhdm\b/, 'manos'],
+  [/bundle|paquete/, 'planilla'],
+  [/cabecera/, 'cabecera'],
+  [/boca|sujecion|fijacion/, 'boca'],
+  [/balon|cuff|neumotapon/, 'manometro'],
+  [/sedacion|sedoanalg/, 'sedacion'],
+  [/barotrauma|neumotorax/, 'barotrauma'],
+  [/prono/, 'prono'],
+  [/extubac|reintub|intubac|decanul|traqueo|\btqt\b|\btet\b/, 'tubo'],
+  [/dauci|debilidad|\bmrc\b|fuerza|movilizac/, 'musculo'],
+  [/bacteriem|cateter|\bcvc\b/, 'cateter'],
+  [/hemocultiv/, 'hemocultivo'],
+  [/accidente/, 'curita'],
+  [/academ|clase|docencia|capacitac|ateneo/, 'birrete'],
+  [/prestacion|kinesiolog/, 'estetoscopio'],
+  [/\btec\b|\bpic\b|encefal|craneal|\bacv\b|cerebro/, 'cerebro'],
+  [/donante|donacion|ablacion/, 'donante'],
+  [/mortalidad|saps|defuncion|paro/, 'corazon'],
+  [/sepsis|antibiot/, 'capsula'],
+  [/delirio|delirium|\bcam-icu\b/, 'delirium'],
+  [/tromboemb|profilaxis|heparina/, 'jeringa'],
+  [/consentimiento|limitacion|\blet\b/, 'documento'],
+  [/registro|enfermeria/, 'planilla'],
+  [/investigac|proyecto/, 'matraz'],
+  [/alta|cama|internac|ocupac/, 'camaReloj'],
+  [/\bvaa\b|\barm\b|ventilac|respirador|destete|weaning|\bvni\b/, 'respirador'],
+  [/navm|neumonia|pulmon|sdra/, 'pulmones']
+];
+const sinTildes = s => (s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+function iconoDe(b){
+  const n = sinTildes(b.nombre);
+  const hallado = ICONO_POR_NOMBRE.find(([re]) => re.test(n));
+  const clave = b.propio ? 'manos' : hallado ? hallado[1] : 'grafico';
+  return `<svg class="tiIcono" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" ` +
+         `stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONOS[clave]}</svg>`;
+}
+
 function areaDe(b){ return b.area || (b.propio ? 'Higiene de manos' : 'Otros indicadores'); }
 
 const TIPO_CHIP = b => b.propio ? 'Observación' : ({ compuesto:'Bundle', checklist:'Control',
@@ -2891,17 +3030,23 @@ function spark(serie, estado){
 
 function tarjeta(b){
   const r = resumenes.get(b.clave);
-  const cabeza = `<div class="tiCabeza"><b>${b.nombre}</b><span class="chipTipo">${TIPO_CHIP(b)}</span></div>`;
   const href = '#' + encodeURIComponent(b.clave);
-  if(!r) return `<a class="tarjetaInd" href="${href}">${cabeza}
-      <span class="esqueleto"></span><span class="tiDetalle">Calculando…</span></a>`;
-  return `<a class="tarjetaInd ${r.estado === 'na' ? 'na' : ''}" href="${href}">
-      ${cabeza}
+  const nombre = `<b class="tqNombre">${b.nombre}</b>`;
+  if(!r) return `<a class="tarjetaInd cuadro" href="${href}" title="${b.nombre}">
+      <div class="tqArriba">${iconoDe(b)}<i class="tqPunto"></i></div><span class="esqueleto"></span>${nombre}</a>`;
+  // Al pasar el dedo (o el mouse) se ve el detalle completo; al tocar, se abre.
+  const ayuda = [b.nombre, ESTADO_TXT[r.estado], r.meta && r.estado !== 'na' ? r.meta : '', r.detalle]
+    .filter(Boolean).join(' · ').replace(/"/g, '&quot;');
+  let cambio = '';
+  if(comparando() && r.estado !== 'na'){
+    const rB = resumenesB.get(b.clave);
+    const dif = rB && diferencia(b, r, rB);
+    if(dif) cambio = `<span class="tqCambio cambio ${dif.cls}">${dif.texto}</span>`;
+  }
+  return `<a class="tarjetaInd cuadro ${r.estado === 'na' ? 'na' : ''}" href="${href}" title="${ayuda}">
+      <div class="tqArriba">${iconoDe(b)}<i class="tqPunto ${r.estado}"></i></div>
       <div class="tiValor"><strong class="${r.estado}">${r.valor}</strong>${r.unidad ? `<span>${r.unidad}</span>` : ''}</div>
-      <div class="tiEstado ${r.estado}"><i></i>${ESTADO_TXT[r.estado] || ''}${r.meta && r.estado !== 'na' ? ` <span style="font-weight:400;color:var(--tinta-suave)">· ${r.meta}</span>` : ''}</div>
-      <div class="tiDetalle">${r.detalle || ''}</div>
-      ${lineaComparacion(b, r)}
-      <div class="tiPie">${spark(r.serie, r.estado)}<small>Ver detalle →</small></div>
+      ${cambio}${nombre}
     </a>`;
 }
 
