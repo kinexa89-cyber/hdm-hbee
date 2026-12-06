@@ -614,17 +614,23 @@ let catalogo = [];          // indicadores activos
 let bundle = null;          // el que se está mirando
 let gruposEstamento = {};   // 'Salud mental' -> Set de especialidades, para filtrar el grupo completo
 
-/* ---------- Descarga paginada (evita el corte silencioso en 1000) ---------- */
-async function bajarTodo(tabla, columnas, filtro){
+/* ---------- Descarga paginada (evita el corte silencioso en 1000) ----------
+   Se ordena por todas las columnas pedidas: si se ordenara solo por fecha, las filas del mismo
+   día podrían venir en otro orden en cada página y repetirse o perderse entre una y otra.
+   Si una página falla se corta con error: mejor "no se pudo leer" que un número incompleto. */
+async function bajarTodo(tabla, columnas, filtro, extra){
   const paso = 1000;
+  const orden = columnas.split(',').map(c => c.trim()).filter(c => c !== 'externos');
   let desde = 0, todo = [];
   while(true){
-    let q = db.from(tabla).select(columnas).order('fecha', { ascending:true });
+    let q = db.from(tabla).select(columnas);
+    orden.forEach(c => { q = q.order(c, { ascending:true, nullsFirst:true }); });
     if(filtro) q = Array.isArray(filtro.valor)
       ? q.in(filtro.columna, filtro.valor)
       : q.eq(filtro.columna, filtro.valor);
+    if(extra) q = extra(q);
     const { data, error } = await q.range(desde, desde + paso - 1);
-    if(error){ console.error(error); break; }
+    if(error) throw new Error(`${tabla}: ${error.message}`);
     todo = todo.concat(data);
     if(data.length < paso) break;
     desde += paso;
@@ -2644,11 +2650,9 @@ async function datosDe(b, forzar){
       bajarTodo('hdm_publico_tasas',
         'bundle,fecha,periodo,turno,servicio,cama,motivo,motivo_texto,reintubacion',
         { columna:'bundle', valor:b.clave }),
-      db.from('hdm_publico_mensual')
-        .select('periodo,servicio,item_clave,valor')
-        .eq('bundle', b.denominador_bundle)
-        .in('item_clave', b.denominador_items || [])
-        .order('periodo'),
+      bajarTodo('hdm_publico_mensual', 'periodo,servicio,item_clave,valor',
+        { columna:'bundle', valor:b.denominador_bundle }, q => q.in('item_clave', b.denominador_items || []))
+        .then(data => ({ data })),
       db.from('hdm_bundle_items')
         .select('clave,texto,orden,meta')
         .eq('bundle', b.clave).eq('tipo', 'motivo').eq('activo', true).order('orden')
@@ -2668,11 +2672,9 @@ async function datosDe(b, forzar){
       const [ev, den] = await Promise.all([
         bajarTodo('hdm_publico_tasas', 'bundle,fecha,periodo,turno,servicio,cama,motivo',
                   { columna:'bundle', valor:def.clave }),
-        db.from('hdm_publico_mensual')
-          .select('periodo,servicio,item_clave,valor')
-          .eq('bundle', def.denominador_bundle)
-          .in('item_clave', def.denominador_items || [])
-          .order('periodo')
+        bajarTodo('hdm_publico_mensual', 'periodo,servicio,item_clave,valor',
+          { columna:'bundle', valor:def.denominador_bundle }, q => q.in('item_clave', def.denominador_items || []))
+          .then(data => ({ data }))
       ]);
       d.resultado = { def, evs:ev, dens:den.data || [] };
     }
@@ -2682,15 +2684,13 @@ async function datosDe(b, forzar){
       { columna:'bundle', valor:b.clave });
   } else if(b.tipo === 'mensual'){
     // Un conteo mensual no tiene fecha: se ordena por período.
-    const { data } = await db.from('hdm_publico_mensual')
-      .select('bundle,periodo,servicio,item_clave,item_texto,item_orden,valor')
-      .eq('bundle', b.clave).order('periodo');
+    const data = await bajarTodo('hdm_publico_mensual',
+      'bundle,periodo,servicio,item_clave,item_texto,item_orden,valor', { columna:'bundle', valor:b.clave });
     d.mensuales = data || [];
     // Razón con numerador de otro conteo (días de ARM por paciente toma los días de vaa).
     if(b.fuente_bundle){
-      const { data: f } = await db.from('hdm_publico_mensual')
-        .select('periodo,servicio,item_clave,valor')
-        .eq('bundle', b.fuente_bundle).in('item_clave', b.fuente_items || []).order('periodo');
+      const f = await bajarTodo('hdm_publico_mensual', 'periodo,servicio,item_clave,valor',
+        { columna:'bundle', valor:b.fuente_bundle }, q => q.in('item_clave', b.fuente_items || []));
       d.fuente = f || [];
     }
   } else if(b.tipo === 'actividad'){
@@ -2715,7 +2715,14 @@ async function datosDe(b, forzar){
 async function actualizar(){
   if(!bundle) return;
   const b = bundle;
-  const d = await datosDe(b, true);
+  let d;
+  try { d = await datosDe(b, true); }
+  catch(e){
+    console.error(e);
+    // Se deja a la vista lo último que se pudo leer, con el aviso; nunca un número a medias.
+    if(bundle === b){ ver('cargando', false); $('sinDatos').textContent = 'No se pudieron leer los datos. Se reintenta en un minuto.'; ver('sinDatos', true); }
+    return;
+  }
   if(bundle !== b) return;   // se cambió de pantalla mientras bajaba
 
   if(d.filas) filas = d.filas;
@@ -3032,7 +3039,7 @@ function tarjeta(b){
   const r = resumenes.get(b.clave);
   const href = '#' + encodeURIComponent(b.clave);
   const nombre = `<b class="tqNombre">${b.nombre}</b>`;
-  if(!r) return `<a class="tarjetaInd cuadro" href="${href}" title="${b.nombre}">
+  if(!r) return `<a class="tarjetaInd cuadro" href="${href}" title="${esc(b.nombre)}">
       <div class="tqArriba">${iconoDe(b)}<i class="tqPunto"></i></div><span class="esqueleto"></span>${nombre}</a>`;
   // Al pasar el dedo (o el mouse) se ve el detalle completo; al tocar, se abre.
   const ayuda = [b.nombre, ESTADO_TXT[r.estado], r.meta && r.estado !== 'na' ? r.meta : '', r.detalle]
@@ -3154,7 +3161,10 @@ window.addEventListener('hashchange', () => {
   await llenarFiltros();
   await cargarCatalogo();
   await rutear();
-  setInterval(() => bundle ? actualizar() : cargarInicio(true), 60000);
+  // Se refresca cada minuto solo mientras la pestaña está a la vista; al volver, se pone al día enseguida.
+  const refrescar = () => { if(!document.hidden) (bundle ? actualizar() : cargarInicio(true)).catch(console.error); };
+  setInterval(refrescar, 60000);
+  document.addEventListener('visibilitychange', refrescar);
 })();
 </script>
 </body>

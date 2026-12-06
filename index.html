@@ -785,6 +785,8 @@ $('btnSalir').addEventListener('click', async () => {
   ficha = null; ctx = { turno:null, servicio:null }; cama = null;
   bundle = null; misBundles = []; itemsBundle = []; selItems = {};
   selEvento = { exito:null, motivo:null }; camposMes = []; motivos = [];
+  // Si el teléfono es compartido, el que entra después no hereda nada de lo que quedó marcado.
+  limpiarFormulario();
   ver('pasoMensual', false); ver('pasoActividad', false); ver('migas', false);
   $('inClave').value = ''; $('inDni').value = '';
   ver('pasoCarga', false); ver('pasoContexto', true);
@@ -1063,7 +1065,7 @@ async function mostrarMisIndicadores(){
                        : '<div class="tiHoy"><i></i>Sin cargas</div>';
           }
         }
-        return `<button class="tarjetaInd" data-clave="${b.clave}" title="${b.nombre} · ${COMO(b)}">
+        return `<button class="tarjetaInd" data-clave="${b.clave}" title="${esc(b.nombre)} · ${COMO(b)}">
           ${iconoDe(b)}<b>${b.nombre}</b>${estado}
         </button>`;
       }).join('')}</div></section>`).join('');
@@ -1494,7 +1496,7 @@ async function guardarEvento(){
 
   if(error){
     return mostrarAviso('avisoCarga', error.message.includes('YA_CARGADO')
-      ? `Esa cama ya tiene una carga con esa fecha. Si te equivocaste, avisale a un administrador.`
+      ? `${cama ? 'Esa cama' : 'Ese sector'} ya tiene una carga con esa fecha. Si te equivocaste, avisale a un administrador.`
       : 'No se pudo guardar: ' + error.message);
   }
 
@@ -1567,7 +1569,7 @@ async function guardarTasa(forzar){
   if(error){
     if(error.message.includes('YA_CARGADO')){
       // Es raro, pero puede pasar dos veces el mismo día: se pregunta, no se bloquea.
-      if(confirm(`${camaCompleta} ya tiene un evento de ${bundle.nombre.toLowerCase()} cargado el ${fechaLegible(fecha)}.\n\n` +
+      if(confirm(`${camaCompleta || ctx.servicio} ya tiene un evento de ${bundle.nombre.toLowerCase()} cargado el ${fechaLegible(fecha)}.\n\n` +
                  `¿Estás seguro de que querés cargar otro evento?`))
         return guardarTasa(true);
       return;
@@ -1910,7 +1912,7 @@ async function cargarPadron(){
       <div class="persona">
         <div class="cabeza">
           <div>
-            <b>${p.nombre}</b>
+            <b>${esc(p.nombre)}</b>
             <div class="meta">DNI ${p.dni} · ${total} ${total == 1 ? 'observación' : 'observaciones'} en total · ${esteMes} este mes</div>
             <div class="meta">${ultima}${pendiente}</div>
           </div>
@@ -1918,11 +1920,11 @@ async function cargarPadron(){
         </div>
         ${detalle}
         <div class="acciones">
-          <button data-accion="clave" data-dni="${p.dni}" data-nombre="${p.nombre}">Resetear contraseña</button>
-          <button data-accion="admin" data-dni="${p.dni}" data-nombre="${p.nombre}" data-valor="${!p.es_admin}">
+          <button data-accion="clave" data-dni="${p.dni}" data-nombre="${esc(p.nombre)}">Resetear contraseña</button>
+          <button data-accion="admin" data-dni="${p.dni}" data-nombre="${esc(p.nombre)}" data-valor="${!p.es_admin}">
             ${p.es_admin ? 'Quitar administrador' : 'Hacer administrador'}
           </button>
-          <button class="${p.activo ? 'riesgo' : ''}" data-accion="activo" data-dni="${p.dni}" data-nombre="${p.nombre}" data-valor="${!p.activo}">
+          <button class="${p.activo ? 'riesgo' : ''}" data-accion="activo" data-dni="${p.dni}" data-nombre="${esc(p.nombre)}" data-valor="${!p.activo}">
             ${p.activo ? 'Desactivar' : 'Reactivar'}
           </button>
         </div>
@@ -2044,7 +2046,7 @@ function pintarAccesos(){
   }
   $('listaAccesos').innerHTML = lista.map(p => `
     <div class="acceso${p.activo ? '' : ' inactivo'}">
-      <b>${p.nombre}${p.activo ? '' : ' · desactivado'}</b>
+      <b>${esc(p.nombre)}${p.activo ? '' : ' · desactivado'}</b>
       <div class="chips">
         ${catalogo.map(b => `<button class="chip${(p.bundles || []).includes(b.clave) ? ' dado' : ''}"
             data-persona="${p.observador_id}" data-bundle="${b.clave}">${b.nombre}</button>`).join('')}
