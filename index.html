@@ -127,6 +127,11 @@ main{padding:16px;max-width:640px;margin:0 auto}
 .barraCola .malas b{color:var(--peligro-texto)}
 .barraCola button{border:1px solid var(--borde-azul);background:var(--superficie);color:var(--azul-700);border-radius:8px;padding:7px 11px;font-size:.8rem}
 /* recordatorio de los primeros días del mes */
+.kinexa{display:flex;gap:10px;align-items:flex-start;border:1px solid #4B3D7A;background:rgba(139,108,232,.12);
+  border-radius:12px;padding:11px 13px;margin:0 0 16px;font-size:.84rem;color:var(--tinta-suave)}
+.kinexa b{display:block;color:#B9A6F5;font-size:.9rem;margin-bottom:2px}
+.kinexa svg{flex:0 0 20px;width:20px;height:20px;stroke:#B9A6F5;fill:none;stroke-width:1.8;margin-top:1px}
+.tiHoy.kinexa{color:#B9A6F5} .tiHoy.kinexa i{background:#8B6CE8}
 .recordatorio{border:1px solid #6B4F1A;background:rgba(227,168,61,.10);border-radius:12px;padding:12px 14px;margin:0 0 18px}
 .recordatorio b{display:block;font-size:.92rem;color:#E3A83D;margin-bottom:3px}
 .recordatorio p{margin:0 0 9px;font-size:.82rem;color:var(--tinta-suave)}
@@ -329,6 +334,12 @@ ul.reinicios li span{color:var(--tinta-suave);white-space:nowrap}
       <div class="migas oculto" id="migas">
         <button id="btnMisIndicadores">← Mis indicadores</button>
         <b id="migasNombre">—</b>
+      </div>
+      <div id="avisoKinexa" class="kinexa oculto">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 0 1 14-5.3M20 12a8 8 0 0 1-14 5.3"/><path d="M18 3v4h-4M6 21v-4h4"/></svg>
+        <div><b>Se carga automáticamente desde Kinexa</b>
+        El día 1 de cada mes, a las 10, Kinexa carga el mes anterior. Cargá a mano solo si hay que corregir algo:
+        lo que corrijas no se vuelve a pisar.</div>
       </div>
 
       <div id="pasoBundle" class="oculto">
@@ -1032,6 +1043,7 @@ async function cargarBundles(){
     b.orden = d.orden ?? 999;
     b.calculo = d.calculo || null;   // 'porcentaje' o 'razon' en los mensuales de dos números
     b.unidad = d.unidad || null;
+    b.kinexa = !!d.desde_kinexa;     // lo carga Kinexa el día 1 de cada mes
   });
   misBundles.sort((a, b) => a.orden - b.orden);
 
@@ -1213,7 +1225,7 @@ async function hoyPorIndicador(){
 async function mostrarMisIndicadores(){
   bundle = null;
   $('subtituloApp').textContent = TITULO_APP;
-  ver('migas', false);
+  ver('migas', false); ver('avisoKinexa', false);
   ver('pasoContexto', false); ver('pasoCarga', false); ver('pasoMensual', false); ver('pasoActividad', false);
   ver('pasoBundle', true);
   window.scrollTo({ top:0 });
@@ -1227,7 +1239,8 @@ async function mostrarMisIndicadores(){
       <section class="area"><h3>${g.nombre}<span>${g.items.length}</span></h3>
       <div class="grillaInd">${g.items.map(b => {
         let estado = navigator.onLine ? '<div class="tiHoy"><i></i>…</div>' : '<div class="tiHoy"><i></i>Sin señal</div>';
-        if(hoy){
+        if(b.kinexa) estado = '<div class="tiHoy kinexa"><i></i>Lo carga Kinexa</div>';
+        else if(hoy){
           if(b.tipo === 'mensual'){
             const f = hoy.falta[b.clave];
             const mes = f ? f.mes.charAt(0).toUpperCase() + f.mes.slice(1, 3) : '';
@@ -1262,7 +1275,7 @@ async function mostrarMisIndicadores(){
 const DIAS_RECORDATORIO = 5;
 function pintarRecordatorio(hoy){
   const dia = new Date().getDate();
-  const faltan = misBundles.filter(b => b.tipo === 'mensual' && hoy.falta[b.clave] && hoy.falta[b.clave].faltan);
+  const faltan = misBundles.filter(b => b.tipo === 'mensual' && !b.kinexa && hoy.falta[b.clave] && hoy.falta[b.clave].faltan);
   ver('recordatorioMes', dia <= DIAS_RECORDATORIO && faltan.length > 0);
   if(dia > DIAS_RECORDATORIO || !faltan.length) return;
   const mes = hoy.falta[faltan[0].clave].mes;
@@ -1293,6 +1306,7 @@ async function elegirBundle(clave){
   $('cualBundle').textContent = bundle.nombre;
   $('migasNombre').textContent = bundle.nombre;
   ver('migas', misBundles.length > 1);
+  ver('avisoKinexa', !!bundle.kinexa);
 
   // Los sectores del desplegable se recortan a los del indicador.
   const permitidos = bundle.sectores && bundle.sectores.length
