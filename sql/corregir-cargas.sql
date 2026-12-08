@@ -20,7 +20,7 @@ begin
       ('hdm_eventos','motivo'), ('hdm_eventos','creado'),
       ('hdm_registros','id'), ('hdm_registros','observador_id'), ('hdm_registros','bundle'), ('hdm_registros','fecha'),
       ('hdm_registros','servicio'), ('hdm_registros','cama'), ('hdm_registros','turno'), ('hdm_registros','creado'),
-      ,
+      ('hdm_actividades','id'), ('hdm_actividades','observador_id'), ('hdm_actividades','fecha'), ('hdm_actividades','creado'),
       ('hdm_actividades','bundle'), ('hdm_actividades','clase'), ('hdm_actividades','docente'),
       ('hdm_accesos','observador_id'), ('hdm_accesos','bundle'), ('hdm_bundles','tipo'), ('hdm_bundles','propio'),
       ('hdm_observadores','es_admin'), ('hdm_observadores','activo'), ('hdm_observadores','nombre')
