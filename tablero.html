@@ -641,6 +641,11 @@ async function bajarTodo(tabla, columnas, filtro, extra){
       ? q.in(filtro.columna, filtro.valor)
       : q.eq(filtro.columna, filtro.valor);
     if(extra) q = extra(q);
+    // Ventana de datos: solo desde el mes que hace falta (ver ampliarVentana).
+    if(DESDE_DATOS){
+      if(orden.includes('fecha')) q = q.gte('fecha', DESDE_DATOS + '-01');
+      else if(orden.includes('periodo')) q = q.gte('periodo', DESDE_DATOS);
+    }
     const { data, error } = await q.range(desde, desde + paso - 1);
     if(error) throw new Error(`${tabla}: ${error.message}`);
     todo = todo.concat(data);
@@ -2453,6 +2458,12 @@ function mostrarExtras(suf){
 function alCambiarPeriodo(){
   mostrarExtras(''); mostrarExtras('B');
   ver('cajaComparar', comparando());
+  // Si el período elegido es más viejo que lo bajado, se busca lo que falta y después se pinta.
+  if(ampliarVentana()){
+    $('textoPeriodo').textContent = 'Buscando los datos de ese período…';
+    if(bundle){ ver('cargando', true); return actualizar(); }
+    return cargarInicio(true);
+  }
   if(bundle) pintar(); else recalcularInicio();
 }
 
@@ -2632,6 +2643,38 @@ function fuenteActual(){
    La portada necesita los datos de todos los indicadores y el detalle los de uno:
    se bajan una vez y se reusan durante un minuto. */
 const cache = new Map();          // clave -> { t, d }
+
+/* ---------- Ventana de datos ----------
+   No se baja todo el historial: alcanza con los últimos 12 meses y el mes en curso (lo que usan
+   el período por defecto, las comparaciones habituales y la tendencia de 12 meses).
+   Si alguien elige algo más viejo (un año anterior, "Todo el registro", la planilla de otro año),
+   la ventana se agranda en ese momento y se baja lo que falta. Nunca se achica: lo ya bajado sirve. */
+const MESES_VENTANA = 12;
+let DESDE_DATOS = correrMes(mesDe(new Date()), -MESES_VENTANA);   // 'YYYY-MM', o null = todo
+
+function mesNecesario(extra){
+  let min = correrMes(mesDe(new Date()), -MESES_VENTANA);
+  const rangos = [leerRango('')];
+  if(comparando()) rangos.push(leerRango('B'));
+  for(const r of rangos){
+    if(!r) continue;
+    const m = r.mesDesde || (r.desde ? r.desde.slice(0, 7) : null);
+    if(!m) return null;               // sin fecha de inicio: todo el registro
+    if(m < min) min = m;
+  }
+  if(extra && extra < min) min = extra;
+  return min;
+}
+
+// Devuelve true si hubo que agrandar la ventana (y por lo tanto volver a bajar).
+function ampliarVentana(extra){
+  if(DESDE_DATOS === null) return false;
+  const n = mesNecesario(extra);
+  if(n !== null && n >= DESDE_DATOS) return false;
+  DESDE_DATOS = n;
+  cache.clear(); obsCache = null;
+  return true;
+}
 let obsCache = null;              // higiene de manos, compartida por varios indicadores
 const VIGENCIA = 55000;
 
@@ -3207,6 +3250,9 @@ async function exportarSala(){
     const wb = new ExcelJS.Workbook();
     await wb.xlsx.load(molde);
     const ws = wb.worksheets[0];
+
+    // Si el año pedido es más viejo que lo bajado, se busca lo que falta.
+    ampliarVentana(`${anio}-01`);
 
     // Sector: la planilla es de Terapia Intensiva. Si arriba está elegida una UTI se usa esa; si no, las tres juntas.
     const elegido = sectorElegido();

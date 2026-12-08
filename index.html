@@ -118,6 +118,14 @@ main{padding:16px;max-width:640px;margin:0 auto}
 .tiHoy.hecho{color:var(--ok)} .tiHoy.hecho i{background:var(--ok)}
 .tiHoy.falta{color:#E3A83D} .tiHoy.falta i{background:#E3A83D}
 .tiPie small{font-size:.85rem;font-weight:600;color:var(--azul-700);white-space:nowrap}
+/* sin señal: lo guardado en el teléfono */
+.barraCola{display:flex;flex-wrap:wrap;align-items:center;gap:10px;border:1px solid var(--borde-azul);background:var(--azul-050);
+  border-radius:12px;padding:11px 13px;margin:0 0 16px}
+.barraCola > div{flex:1 1 200px;min-width:0}
+.barraCola b{display:block;font-size:.88rem}
+.barraCola span{display:block;font-size:.78rem;color:var(--tinta-suave);margin-top:2px}
+.barraCola .malas b{color:var(--peligro-texto)}
+.barraCola button{border:1px solid var(--borde-azul);background:var(--superficie);color:var(--azul-700);border-radius:8px;padding:7px 11px;font-size:.8rem}
 /* recordatorio de los primeros días del mes */
 .recordatorio{border:1px solid #6B4F1A;background:rgba(227,168,61,.10);border-radius:12px;padding:12px 14px;margin:0 0 18px}
 .recordatorio b{display:block;font-size:.92rem;color:#E3A83D;margin-bottom:3px}
@@ -309,6 +317,7 @@ ul.reinicios li span{color:var(--tinta-suave);white-space:nowrap}
   </header>
 
   <main>
+    <div class="barraCola oculto" id="barraCola" role="status"></div>
     <div class="pestanas oculto" id="pestanas">
       <button id="tabObservar" class="activa">Observar</button>
       <button id="tabPadron">Observadores</button>
@@ -679,6 +688,8 @@ let camposMes = [];       // los números que pide un indicador mensual
 let motivos = [];         // motivos de falla de un indicador por evento
 let sectoresTodos = [];   // todos los sectores activos, para recortarlos por bundle
 const TITULO_APP = 'Monitoreo de Bundles/Indicadores de Calidad';
+// Con sql/fecha-guardia.sql instalado, los controles se guardan con la fecha de la guardia en que se cargaron.
+const REGISTRO_CON_FECHA = true;
 
 /* Camas fijas por sector. Los sectores que no figuran acá no piden cama.
    rango(a,b)  -> camas numeradas de a hasta b
@@ -703,6 +714,13 @@ function hoyISO(){
   const d = new Date();
   return new Date(d.getTime() - d.getTimezoneOffset()*60000).toISOString().slice(0,10);
 }
+// La guardia empieza a las 8: lo que se carga entre las 00 y las 8 cuenta para el día en que empezó.
+const HORA_INICIO_GUARDIA = 8;
+function fechaGuardia(){
+  const d = new Date();
+  if(d.getHours() < HORA_INICIO_GUARDIA) d.setDate(d.getDate() - 1);
+  return new Date(d.getTime() - d.getTimezoneOffset()*60000).toISOString().slice(0,10);
+}
 function fechaLegible(iso){ const [a,m,d] = iso.split('-'); return `${d}/${m}/${a}`; }
 function mostrarAviso(id, texto){ const el=$(id); el.textContent=texto; el.classList.remove('oculto'); }
 function ocultarAviso(id){ $(id).classList.add('oculto'); }
@@ -714,6 +732,131 @@ function toast(texto, esError){
   clearTimeout(t._t);
   t._t = setTimeout(()=>t.classList.remove('visible'), esError ? 3200 : 1800);
 }
+
+/* ================= Sin señal =================
+   Lo que se carga sin conexión queda guardado en el teléfono (cola) y se envía solo cuando vuelve la señal.
+   Lo que la app necesita leer para cargar (opciones, indicadores, ítems) se guarda la última vez que se leyó,
+   así la app abre y funciona aunque no haya señal. */
+const esDeRed = e => !navigator.onLine ||
+  /failed to fetch|fetch failed|networkerror|network request failed|load failed|timeout|sin señal/i.test((e && (e.message || e.details || String(e))) || '');
+const conTiempo = (p, ms = 20000) => Promise.race([
+  Promise.resolve(p), new Promise(r => setTimeout(() => r({ data:null, error:{ message:'timeout' } }), ms))
+]);
+const MSG_COLA = 'Sin señal: quedó guardado en el teléfono y se envía solo';
+let usuarioId = null;
+
+// Lectura con respaldo: si no hay señal, devuelve lo último que se leyó en este teléfono.
+async function leer(clave, consulta){
+  const k = 'hdm-lect:' + (usuarioId || '') + ':' + clave;
+  let res = { data:null, error:{ message:'sin señal' } };
+  if(navigator.onLine){ try { res = await conTiempo(consulta()); } catch(e){ res = { data:null, error:e }; } }
+  if(!res.error){ try { localStorage.setItem(k, JSON.stringify(res.data)); } catch(_){} return res; }
+  if(esDeRed(res.error)){
+    const g = localStorage.getItem(k);
+    if(g !== null) return { data: JSON.parse(g), error:null, deCache:true };
+  }
+  return res;
+}
+
+const leerJSON = (k, def) => { try { return JSON.parse(localStorage.getItem(k)) || def; } catch(_){ return def; } };
+const leerCola = () => leerJSON('hdm-cola', []);
+const grabarCola = c => localStorage.setItem('hdm-cola', JSON.stringify(c));
+const leerFallidas = () => leerJSON('hdm-cola-fallidas', []);
+const grabarFallidas = c => localStorage.setItem('hdm-cola-fallidas', JSON.stringify(c));
+
+async function ejecutar(op){
+  if(op.tipo === 'insert') return conTiempo(db.from(op.tabla).insert(op.fila));
+  if(op.fn === 'hdm_guardar_registro' && op.fechaGuardia && REGISTRO_CON_FECHA){
+    const r = await conTiempo(db.rpc('hdm_guardar_registro_en', { p_fecha: op.fechaGuardia, ...op.args }));
+    // Si la base todavía no tiene la función nueva (sql/fecha-guardia.sql), se guarda como antes.
+    if(!(r.error && (r.error.code === 'PGRST202' || /could not find the function/i.test(r.error.message || '')))) return r;
+  }
+  return conTiempo(db.rpc(op.fn, op.args));
+}
+
+// Guarda en la base; si no hay señal, en el teléfono.
+async function guardarSeguro(op){
+  if(navigator.onLine){
+    let res; try { res = await ejecutar(op); } catch(e){ res = { error:e }; }
+    if(!res.error || !esDeRed(res.error)) return res;
+  }
+  const c = leerCola();
+  c.push({ ...op, id: Date.now() + '-' + Math.random().toString(36).slice(2, 7), usuario: usuarioId, cuando: new Date().toISOString() });
+  grabarCola(c);
+  pintarCola();
+  return { error:null, encolado:true };
+}
+
+let enviandoCola = false;
+async function enviarCola(){
+  if(enviandoCola || !navigator.onLine || !usuarioId) return pintarCola();
+  const mias = leerCola().filter(x => x.usuario === usuarioId);
+  if(!mias.length) return pintarCola();
+  enviandoCola = true;
+  let enviadas = 0;
+  try {
+    for(const op of mias){
+      let res; try { res = await ejecutar(op); } catch(e){ res = { error:e }; }
+      if(res.error && esDeRed(res.error)) break;          // se cortó de nuevo: se sigue más tarde
+      if(res.error){                                       // la base no la aceptó: se avisa y no se reintenta
+        const f = leerFallidas();
+        f.push({ etiqueta: op.etiqueta, cuando: op.cuando, usuario: usuarioId,
+                 motivo: /YA_CARGADO/.test(res.error.message) ? 'ya había una carga igual ese día' : res.error.message });
+        grabarFallidas(f);
+      } else enviadas++;
+      grabarCola(leerCola().filter(x => x.id !== op.id));
+    }
+  } finally { enviandoCola = false; }
+  pintarCola();
+  if(enviadas){
+    toast(enviadas === 1 ? 'Volvió la señal: se envió la carga guardada' : `Volvió la señal: se enviaron ${enviadas} cargas guardadas`);
+    refrescarCargas();
+  }
+}
+
+function pintarCola(){
+  if(!$('barraCola')) return;
+  const pend = leerCola().filter(x => x.usuario === usuarioId);
+  const mal = leerFallidas().filter(x => x.usuario === usuarioId);
+  const sinSenal = !navigator.onLine;
+  let html = '';
+  if(pend.length){
+    html += `<div><b>${pend.length === 1 ? '1 carga guardada' : pend.length + ' cargas guardadas'} en el teléfono</b>` +
+      `<span>${sinSenal ? 'Se envían solas cuando vuelva la señal.' : 'Enviando…'}</span></div>` +
+      (sinSenal ? '' : '<button id="btnEnviarCola">Enviar ahora</button>');
+  } else if(sinSenal){
+    html += '<div><b>Sin señal</b><span>Podés seguir cargando: queda guardado en el teléfono.</span></div>';
+  }
+  if(mal.length){
+    html += `<div class="malas"><b>${mal.length === 1 ? 'Una carga guardada no se pudo enviar' : mal.length + ' cargas guardadas no se pudieron enviar'}</b>` +
+      mal.map(m => `<span>${esc(m.etiqueta || 'Carga')} del ${new Date(m.cuando).toLocaleString('es-AR', { day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit' })}: ${esc(m.motivo)}</span>`).join('') +
+      '<span>Si corresponde, cargala de nuevo.</span></div><button id="btnFallidasOk">Entendido</button>';
+  }
+  $('barraCola').innerHTML = html;
+  ver('barraCola', !!html);
+}
+document.addEventListener('click', e => {
+  if(e.target.id === 'btnEnviarCola') enviarCola();
+  if(e.target.id === 'btnFallidasOk'){ grabarFallidas(leerFallidas().filter(x => x.usuario !== usuarioId)); pintarCola(); }
+});
+window.addEventListener('online', () => { pintarCola(); enviarCola(); });
+window.addEventListener('offline', pintarCola);
+setInterval(() => { if(leerCola().some(x => x.usuario === usuarioId)) enviarCola(); }, 30000);
+
+// Quién está adentro, aunque no haya señal (la sesión queda guardada en el teléfono).
+async function usuarioActual(){
+  let s = null;
+  try { s = (await conTiempo(db.auth.getSession(), 8000)).data.session; } catch(_){}
+  if(!s){ s = leerJSON('hdm-hbee-sesion', null); }
+  if(!s || !s.user) return null;
+  if(!navigator.onLine) return s.user;
+  const { data, error } = await conTiempo(db.auth.getUser(), 10000);
+  if(error) return esDeRed(error) ? s.user : null;
+  return data.user;
+}
+
+if('serviceWorker' in navigator && location.protocol === 'https:')
+  navigator.serviceWorker.register('sw.js').catch(e => console.warn('sin service worker', e));
 
 /* ================= Login ================= */
 $('btnEntrar').addEventListener('click', entrar);
@@ -736,13 +879,18 @@ async function entrar(){
 }
 
 async function arrancarSesion(){
-  const { data:{ user } } = await db.auth.getUser();
+  const user = await usuarioActual();
   if(!user) return pantallaLogin();
+  usuarioId = user.id;
 
-  const { data, error } = await db.from('hdm_observadores')
+  const { data, error } = await leer('ficha', () => db.from('hdm_observadores')
     .select('dni,nombre,activo,es_admin,debe_cambiar_clave')
-    .eq('id', user.id).single();
+    .eq('id', user.id).single());
 
+  if(error && esDeRed(error)){
+    pantallaLogin();
+    return mostrarAviso('avisoLogin','No hay señal. La primera vez en este teléfono hace falta conexión para entrar.');
+  }
   if(error || !data){
     await db.auth.signOut();
     pantallaLogin();
@@ -793,14 +941,22 @@ $('btnGuardarClave').addEventListener('click', async () => {
 /* ================= App ================= */
 async function abrirApp(){
   ver('vistaLogin', false); ver('vistaClave', false); ver('vistaApp', true);
+  pintarCola();
   $('nombreUsuario').textContent = ficha.nombre;
   ver('pestanas', ficha.es_admin);
   await cargarOpciones();
   await cargarBundles();
+  pintarCola();
+  enviarCola();
 }
 
 $('btnSalir').addEventListener('click', async () => {
-  await db.auth.signOut();
+  const pend = leerCola().filter(x => x.usuario === usuarioId).length;
+  if(pend && !confirm(`Tenés ${pend === 1 ? '1 carga' : pend + ' cargas'} sin enviar (sin señal).\n\n` +
+     'Si salís, quedan guardadas en este teléfono y se envían la próxima vez que entres con tu usuario.\n\n¿Salir igual?')) return;
+  try { await conTiempo(db.auth.signOut(), 5000); } catch(_){}
+  localStorage.removeItem('hdm-hbee-sesion');
+  usuarioId = null; pintarCola();
   ficha = null; ctx = { turno:null, servicio:null }; cama = null;
   bundle = null; misBundles = []; itemsBundle = []; selItems = {};
   selEvento = { exito:null, motivo:null }; camposMes = []; motivos = [];
@@ -830,8 +986,8 @@ $('tabAjustes').addEventListener('click', () => irA('ajustes'));
 
 /* ---- Opciones ---- */
 async function cargarOpciones(){
-  const { data, error } = await db.from('hdm_opciones')
-    .select('categoria,valor,orden,grupo,etiqueta').eq('activo', true).order('orden');
+  const { data, error } = await leer('opciones', () => db.from('hdm_opciones')
+    .select('categoria,valor,orden,grupo,etiqueta').eq('activo', true).order('orden'));
   if(error) return toast('No se pudieron cargar las opciones', true);
 
   const porCat = c => data.filter(o => o.categoria === c);
@@ -856,7 +1012,7 @@ async function cargarOpciones(){
 
 /* ================= Indicadores ================= */
 async function cargarBundles(){
-  const { data, error } = await db.rpc('hdm_mis_bundles');
+  const { data, error } = await leer('misBundles', () => db.rpc('hdm_mis_bundles'));
   if(error){ toast('No se pudieron cargar los indicadores', true); return; }
   misBundles = data || [];
 
@@ -868,8 +1024,8 @@ async function cargarBundles(){
   }
 
   // El área y el orden vienen de la tabla de indicadores (con * llega cualquier columna nueva).
-  const { data: defs } = await db.from('hdm_bundles').select('*')
-    .in('clave', misBundles.map(b => b.clave));
+  const { data: defs } = await leer('defs', () => db.from('hdm_bundles').select('*')
+    .in('clave', misBundles.map(b => b.clave)));
   misBundles.forEach(b => {
     const d = (defs || []).find(x => x.clave === b.clave) || {};
     b.area = d.area || (b.propio ? 'Higiene de manos' : 'Otros indicadores');
@@ -1027,7 +1183,7 @@ const FRECUENCIAS = [
 ];
 
 async function hoyPorIndicador(){
-  const hoy = hoyISO();
+  const hoy = fechaGuardia();
   const [obs, evs, regs, acts] = await Promise.all([
     misBundles.some(b => b.propio)
       ? db.from('hdm_observaciones').select('fecha').eq('fecha', hoy) : { data:[] },
@@ -1070,7 +1226,7 @@ async function mostrarMisIndicadores(){
     $('listaBundles').innerHTML = grupos.map(g => `
       <section class="area"><h3>${g.nombre}<span>${g.items.length}</span></h3>
       <div class="grillaInd">${g.items.map(b => {
-        let estado = '<div class="tiHoy"><i></i>…</div>';
+        let estado = navigator.onLine ? '<div class="tiHoy"><i></i>…</div>' : '<div class="tiHoy"><i></i>Sin señal</div>';
         if(hoy){
           if(b.tipo === 'mensual'){
             const f = hoy.falta[b.clave];
@@ -1098,7 +1254,8 @@ async function mostrarMisIndicadores(){
     }
   };
   pintar(null);
-  try { pintar(await hoyPorIndicador()); } catch(e){ console.error(e); }
+  // Sin señal no se cuenta lo de hoy: se puede cargar igual y se cuenta cuando vuelva.
+  if(navigator.onLine) try { pintar(await hoyPorIndicador()); } catch(e){ console.error(e); }
 }
 
 // Del 1 al 5 de cada mes: aviso de los mensuales que todavía no tienen cargado el mes anterior.
@@ -1178,9 +1335,9 @@ async function elegirBundle(clave){
 }
 
 async function cargarItems(){
-  const { data, error } = await db.from('hdm_bundle_items')
+  const { data, error } = await leer('items:' + bundle.clave, () => db.from('hdm_bundle_items')
     .select('clave,texto,ayuda,permite_nc,orden')
-    .eq('bundle', bundle.clave).eq('activo', true).order('orden');
+    .eq('bundle', bundle.clave).eq('activo', true).order('orden'));
   if(error){ toast('No se pudieron cargar los controles', true); return; }
 
   itemsBundle = data || [];
@@ -1299,6 +1456,8 @@ $('btnGuardarMes').addEventListener('click', () => guardarMes(false));
 
 async function guardarMes(pisar){
   ocultarAviso('avisoMensual');
+  // El mes se carga desde un lugar con señal: puede pisar lo que ya estaba y eso hay que confirmarlo en el momento.
+  if(!navigator.onLine) return mostrarAviso('avisoMensual','No hay señal. Los indicadores mensuales se cargan con conexión: probá en un rato.');
   const sector = $('inSectorMes').value;
   if(!sector) return mostrarAviso('avisoMensual','Elegí el sector.');
 
@@ -1349,8 +1508,8 @@ async function prepararActividad(){
   $('tituloActividad').textContent = bundle.nombre;
   $('pistaActividad').textContent = 'Una carga por cada clase dictada. Escribí los nombres como Apellido y Nombre.';
   $('inFechaAct').max = hoyISO();
-  const { data } = await db.from('hdm_bundle_items')
-    .select('clave,texto,orden').eq('bundle', bundle.clave).eq('tipo', 'area').eq('activo', true).order('orden');
+  const { data } = await leer('areas:' + bundle.clave, () => db.from('hdm_bundle_items')
+    .select('clave,texto,orden').eq('bundle', bundle.clave).eq('tipo', 'area').eq('activo', true).order('orden'));
   areasAct = data || [];
   $('grillaArea').innerHTML = areasAct
     .map(a => `<button class="opcion" data-valor="${a.clave}">${a.texto}</button>`).join('');
@@ -1420,16 +1579,16 @@ $('btnGuardarAct').addEventListener('click', async () => {
   if(selAct.externos && !externos.length) return mostrarAviso('avisoActividad', 'Escribí quiénes fueron los kinesiólogos no residentes.');
 
   $('btnGuardarAct').disabled = true; $('btnGuardarAct').textContent = 'Guardando…';
-  const { error } = await db.rpc('hdm_guardar_actividad', {
+  const { error, encolado } = await guardarSeguro({ tipo:'rpc', fn:'hdm_guardar_actividad', etiqueta: bundle.nombre, args:{
     p_bundle: bundle.clave, p_fecha: fecha, p_docente: docente, p_clase: clase,
     p_modalidad: selAct.modalidad, p_formato: selAct.formato, p_area: selAct.area,
     p_externos: selAct.externos ? externos : null
-  });
+  }});
   $('btnGuardarAct').disabled = false; $('btnGuardarAct').textContent = 'Guardar clase';
   if(error) return mostrarAviso('avisoActividad', 'No se pudo guardar: ' + error.message);
 
   limpiarActividad(false);
-  toast('Clase guardada');
+  toast(encolado ? MSG_COLA : 'Clase guardada');
   await cargarMisActividades();
   window.scrollTo({ top:0, behavior:'smooth' });
 });
@@ -1443,7 +1602,7 @@ async function cargarMisActividades(){
   }
   const { data, error } = await db.from('hdm_actividades')
     .select('fecha,docente,clase,modalidad,formato,area,externos')
-    .eq('bundle', bundle.clave).eq('observador_id', (await db.auth.getUser()).data.user?.id)
+    .eq('bundle', bundle.clave).eq('observador_id', usuarioId)
     .order('fecha', { ascending:false }).order('creado', { ascending:false }).limit(30);
   if(error) return;
   const lista = data || [];
@@ -1461,17 +1620,17 @@ function esc(t){ return String(t ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;',
 /* ================= Indicadores por evento ================= */
 async function prepararEvento(){
   $('tituloEvento').textContent = bundle.nombre;
-  $('inFechaEvento').value = hoyISO();
+  $('inFechaEvento').value = fechaGuardia();
   $('inFechaEvento').max = hoyISO();
 
   // Los textos de los botones y de la pregunta son de cada indicador
   // (Exitosa/Fallida en extubación, Se pronó/No se pronó en prono).
   const [{ data }, { data: def }] = await Promise.all([
-    db.from('hdm_bundle_items')
+    leer('motivos:' + bundle.clave, () => db.from('hdm_bundle_items')
       .select('clave,texto,orden')
-      .eq('bundle', bundle.clave).eq('tipo', 'motivo').eq('activo', true).order('orden'),
-    db.from('hdm_bundles')
-      .select('*').eq('clave', bundle.clave).maybeSingle()
+      .eq('bundle', bundle.clave).eq('tipo', 'motivo').eq('activo', true).order('orden')),
+    leer('def:' + bundle.clave, () => db.from('hdm_bundles')
+      .select('*').eq('clave', bundle.clave).maybeSingle())
   ]);
   motivos = data || [];
   bundle.etiqueta_si = (def && def.etiqueta_si) || 'Exitosa';
@@ -1528,9 +1687,9 @@ async function guardarEvento(){
   }
 
   $('btnGuardar').disabled = true; $('btnGuardar').textContent = 'Guardando…';
-  const { error } = await db.rpc('hdm_guardar_evento', {
+  const { error, encolado } = await guardarSeguro({ tipo:'rpc', fn:'hdm_guardar_evento', etiqueta: bundle.nombre, args:{
     p_bundle: bundle.clave,
-    p_fecha: $('inFechaEvento').value || hoyISO(),
+    p_fecha: $('inFechaEvento').value || fechaGuardia(),
     p_turno: ctx.turno,
     p_servicio: ctx.servicio,
     p_cama: cama ? `${ctx.servicio} ${cama}` : null,
@@ -1538,7 +1697,7 @@ async function guardarEvento(){
     p_motivo: selEvento.motivo,
     ...(bundle.pregunta_valor ? { p_valor: valor } : {}),
     p_observacion: $('inObservacion').value.trim() || null
-  });
+  }});
   $('btnGuardar').disabled = false; $('btnGuardar').textContent = 'Guardar';
 
   if(error){
@@ -1548,7 +1707,7 @@ async function guardarEvento(){
   }
 
   limpiarFormulario();
-  toast('Guardado');
+  toast(encolado ? MSG_COLA : 'Guardado');
   refrescarCargas();
   window.scrollTo({ top:0, behavior:'smooth' });
 }
@@ -1556,17 +1715,17 @@ async function guardarEvento(){
 /* ================= Indicadores de tasa (se cargan cuando suceden) ================= */
 async function prepararTasa(){
   $('tituloTasa').textContent = bundle.nombre;
-  $('inFechaTasa').value = hoyISO();
+  $('inFechaTasa').value = fechaGuardia();
   $('inFechaTasa').max = hoyISO();
 
   // La pregunta de seguimiento es de cada indicador (reintubación, drenaje pleural…);
   // si el indicador no tiene ninguna, el bloque no se muestra.
   const [{ data }, { data: def }] = await Promise.all([
-    db.from('hdm_bundle_items')
+    leer('motivos:' + bundle.clave, () => db.from('hdm_bundle_items')
       .select('clave,texto,orden')
-      .eq('bundle', bundle.clave).eq('tipo', 'motivo').eq('activo', true).order('orden'),
-    db.from('hdm_bundles')
-      .select('descripcion,pregunta_extra').eq('clave', bundle.clave).maybeSingle()
+      .eq('bundle', bundle.clave).eq('tipo', 'motivo').eq('activo', true).order('orden')),
+    leer('defTasa:' + bundle.clave, () => db.from('hdm_bundles')
+      .select('descripcion,pregunta_extra').eq('clave', bundle.clave).maybeSingle())
   ]);
   motivos = data || [];
   bundle.pregunta_extra = def ? def.pregunta_extra : null;
@@ -1596,11 +1755,11 @@ async function guardarTasa(forzar){
   if(bundle.pregunta_extra && selTasa.reintub === null)
     return mostrarAviso('avisoCarga', `Falta responder: ${bundle.pregunta_extra}`);
 
-  const fecha = $('inFechaTasa').value || hoyISO();
+  const fecha = $('inFechaTasa').value || fechaGuardia();
   const camaCompleta = cama ? `${ctx.servicio} ${cama}` : null;
 
   $('btnGuardar').disabled = true; $('btnGuardar').textContent = 'Guardando…';
-  const { error } = await db.rpc('hdm_guardar_tasa', {
+  const { error, encolado } = await guardarSeguro({ tipo:'rpc', fn:'hdm_guardar_tasa', etiqueta: bundle.nombre, args:{
     p_bundle: bundle.clave,
     p_fecha: fecha,
     p_turno: ctx.turno,
@@ -1610,7 +1769,7 @@ async function guardarTasa(forzar){
     p_reintubacion: bundle.pregunta_extra ? selTasa.reintub : null,
     p_observacion: $('inObservacion').value.trim() || null,
     p_forzar: !!forzar
-  });
+  }});
   $('btnGuardar').disabled = false; $('btnGuardar').textContent = 'Guardar';
 
   if(error){
@@ -1625,7 +1784,7 @@ async function guardarTasa(forzar){
   }
 
   limpiarFormulario();
-  toast('Guardado');
+  toast(encolado ? MSG_COLA : 'Guardado');
   refrescarCargas();
   window.scrollTo({ top:0, behavior:'smooth' });
 }
@@ -1638,7 +1797,7 @@ function comenzarRonda(){
   ctx = { turno, servicio };
   $('ctxServicio').textContent = servicio;
   pintarCamas();
-  $('ctxFechaTurno').textContent = `${fechaLegible(hoyISO())} · turno ${turno.toLowerCase()}`;
+  $('ctxFechaTurno').textContent = `${fechaGuardia() === hoyISO() ? '' : 'Guardia del '}${fechaLegible(fechaGuardia())} · turno ${turno.toLowerCase()}`;
   ver('pasoContexto', false); ver('pasoCarga', true);
   refrescarCargas();
 }
@@ -1789,12 +1948,11 @@ $('btnGuardar').addEventListener('click', async () => {
   if(sel.m1 === true && sel.m1t === null) return mostrarAviso('avisoCarga','Falta indicar si la técnica del momento 1 fue correcta.');
   if(sel.m5 === true && sel.m5t === null) return mostrarAviso('avisoCarga','Falta indicar si la técnica del momento 5 fue correcta.');
 
-  const { data:{ user } } = await db.auth.getUser();
-  if(!user){ toast('Se cerró la sesión', true); return pantallaLogin(); }
+  if(!usuarioId){ toast('Se cerró la sesión', true); return pantallaLogin(); }
 
   const fila = {
-    observador_id: user.id,
-    fecha: hoyISO(),
+    observador_id: usuarioId,
+    fecha: fechaGuardia(),
     turno: ctx.turno,
     servicio: ctx.servicio,
     cama: cama ? `${ctx.servicio} ${cama}` : null,
@@ -1805,13 +1963,13 @@ $('btnGuardar').addEventListener('click', async () => {
   };
 
   $('btnGuardar').disabled = true; $('btnGuardar').textContent = 'Guardando…';
-  const { error } = await db.from('hdm_observaciones').insert(fila);
+  const { error, encolado } = await guardarSeguro({ tipo:'insert', tabla:'hdm_observaciones', fila, etiqueta:'Higiene de manos' });
   $('btnGuardar').disabled = false; $('btnGuardar').textContent = 'Guardar observación';
 
   if(error) return mostrarAviso('avisoCarga','No se pudo guardar: ' + error.message);
 
   limpiarFormulario();
-  toast('Observación guardada');
+  toast(encolado ? MSG_COLA : 'Observación guardada');
   refrescarCargas();
   window.scrollTo({ top:0, behavior:'smooth' });
 });
@@ -1826,20 +1984,21 @@ async function guardarControl(){
                         : `Faltan ${faltan.length} controles por responder.`);
 
   $('btnGuardar').disabled = true; $('btnGuardar').textContent = 'Guardando…';
-  const { error } = await db.rpc('hdm_guardar_registro', {
+  const { error, encolado } = await guardarSeguro({ tipo:'rpc', fn:'hdm_guardar_registro', etiqueta: bundle.nombre,
+    fechaGuardia: fechaGuardia(), args:{
     p_bundle: bundle.clave,
     p_turno: ctx.turno,
     p_servicio: ctx.servicio,
     p_cama: cama ? `${ctx.servicio} ${cama}` : null,
     p_observacion: $('inObservacion').value.trim() || null,
-    p_items: selItems
-  });
+    p_items: { ...selItems }
+  }});
   $('btnGuardar').disabled = false; $('btnGuardar').textContent = 'Guardar control';
 
   if(error) return mostrarAviso('avisoCarga','No se pudo guardar: ' + error.message);
 
   limpiarFormulario();
-  toast('Control guardado');
+  toast(encolado ? MSG_COLA : 'Control guardado');
   refrescarCargas();
   window.scrollTo({ top:0, behavior:'smooth' });
 }
@@ -1940,7 +2099,7 @@ async function refrescarCargas(){
   if(bundle.tipo === 'mensual' || bundle.tipo === 'actividad') return;   // tienen su propia lista
 
   if(await traerCargas()){
-    const hoy = ultimasCargas.filter(o => o.mio && new Date(o.creado).toDateString() === new Date().toDateString()).length;
+    const hoy = ultimasCargas.filter(o => o.mio && o.fecha === fechaGuardia()).length;
     const [uno, varios] = bundle.propio ? ['observación cargada hoy', 'observaciones cargadas hoy']
       : bundle.tipo === 'evento' || bundle.tipo === 'tasa' ? ['carga hecha hoy', 'cargas hechas hoy']
       : ['control cargado hoy', 'controles cargados hoy'];
@@ -1958,16 +2117,16 @@ async function refrescarCargas(){
   const { data, error } = bundle.propio
     ? await db.from('hdm_observaciones')
         .select('servicio,cama,estamento,created_at')
-        .eq('fecha', hoyISO()).order('created_at', { ascending:false }).limit(30)
+        .eq('fecha', fechaGuardia()).order('created_at', { ascending:false }).limit(30)
     : bundle.tipo === 'evento' || bundle.tipo === 'tasa'
       ? await db.from('hdm_eventos')
           .select('servicio,cama,exito,motivo,creado')
           .eq('bundle', bundle.clave)
-          .eq('fecha', hoyISO()).order('creado', { ascending:false }).limit(30)
+          .eq('fecha', fechaGuardia()).order('creado', { ascending:false }).limit(30)
       : await db.from('hdm_registros')
           .select('servicio,cama,creado')
           .eq('bundle', bundle.clave)
-          .eq('fecha', hoyISO()).order('creado', { ascending:false }).limit(30);
+          .eq('fecha', fechaGuardia()).order('creado', { ascending:false }).limit(30);
   if(error) return;
 
   const [uno, varios, nada] = bundle.propio
@@ -2264,8 +2423,9 @@ $('btnReiniciar').addEventListener('click', async () => {
 
 /* ================= Arranque ================= */
 (async () => {
-  const { data:{ session } } = await db.auth.getSession();
-  if(session) await arrancarSesion();
+  let session = null;
+  try { session = (await conTiempo(db.auth.getSession(), 8000)).data.session; } catch(_){}
+  if(session || localStorage.getItem('hdm-hbee-sesion')) await arrancarSesion();
 })();
 </script>
 </body>
