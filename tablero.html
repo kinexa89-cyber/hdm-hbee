@@ -329,7 +329,7 @@ svg.spark circle.medio{fill:var(--ambar)} svg.spark circle.bajo{fill:var(--rojo)
       <div class="estados" id="estados"></div>
       <div class="exportar">
         <div class="rotulo">Sala de Situación</div>
-        <p>Un Excel con la planilla de UTI para Sala de Situación y, en otra hoja, todos los indicadores de la app, mes a mes.</p>
+        <p>Un Excel con tres hojas: la planilla de UTI para Sala de Situación, todos los indicadores de la app mes a mes y la planilla de indicadores de Kinesiología.</p>
         <select id="anioExport" aria-label="Año de la planilla"></select>
         <button id="btnExportar">Descargar Excel</button>
       </div>
@@ -3323,6 +3323,158 @@ async function hojaTodos(wb, anio, ultimo){
   ws.getCell(`A${fila + 1}`).font = { italic:true, color:{ argb:'FF555555' } };
 }
 
+/* ---------- Hoja 3: planilla de indicadores del Servicio de Kinesiología ----------
+   Mismo formato que "indicadores KINESIO" (plantilla-kinesio.xlsx, sin datos): cada mes tiene
+   FÓRMULA y TOTAL; en los de dos números, el numerador va en la fila del indicador y el
+   denominador en la de abajo. Los indicadores por sector van trimestrales: en los meses
+   intermedios dice "Próximo reporte …" y en marzo, junio, septiembre y diciembre va la suma
+   del trimestre. Cada fila se busca por su "Indicador N°" (columna A).
+   No usa el sector elegido arriba: cada fila ya dice de qué sector es. */
+const MESES_LARGO = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+const SEC_UTI4 = ['Emergencias', 'UTI A', 'UTI B', 'UTI C'];       // donde hay ARM
+const SEC_DECAN = ['Emergencias', 'UTI A', 'UTI B', 'UTI C', 'UCMM B', 'UCMM C'];
+const SEC_PREST = ['Emergencias', 'UTI A', 'UTI B', 'UTI C', 'UCMM (B y C)'];
+
+async function hojaKinesio(wb, ExcelJS, anio, ultimo){
+  const r = await fetch('plantilla-kinesio.xlsx', { cache:'no-cache' });
+  if(!r.ok) throw new Error('No se encontró la planilla molde de Kinesio.');
+  const mk = new ExcelJS.Workbook();
+  await mk.xlsx.load(await r.arrayBuffer());
+  const src = mk.worksheets[0].model;
+  const ws = wb.addWorksheet('Kinesio');
+  ws.model = Object.assign({}, src, { name:'Kinesio', id:ws.id, mergeCells:src.merges });
+
+  ws.getCell('A3').value = `     AÑO: ${anio}`;
+  MESES_SALA.forEach((m, i) => { ws.getCell(3, 6 + i * 2).value = `${m}-${String(anio).slice(2)}`; });
+  const filaDe = new Map();
+  ws.eachRow((row, nr) => { const v = row.getCell(1).value; if(typeof v === 'number' && !filaDe.has(v)) filaDe.set(v, nr); });
+
+  // Datos de cada indicador que hace falta (los que no existen quedan en null).
+  const dat = async clave => { const b = catalogo.find(x => x.clave === clave); return b ? datosDe(b, false) : null; };
+  const [prest, vaa, armPac, pacArm, pacTqt, extub, extubNp, decan, decanNp, balon, navm, accid, acad] = await Promise.all(
+    ['prestaciones','vaa','arm_paciente','pac_arm','pac_tqt','extubacion','extub_np','decan_falla','decan_np',
+     'balon','navm_tasa','accidentes','academica'].map(dat));
+
+  // Suma de un conteo mensual en esos sectores; null si a alguno le falta el mes.
+  const mens = (d, per, secs, items) => {
+    if(!d) return null;
+    const filas = (d.mensuales || []).filter(x => x.periodo === per && secs.includes(x.servicio) && items.includes(x.item_clave));
+    if(secs.some(s => !filas.some(x => x.servicio === s))) return null;
+    return filas.reduce((a, x) => a + Number(x.valor), 0);
+  };
+  // Casos por evento (extubación, decanulación): éxitos sobre el total. Sin casos es 0 de 0.
+  const exitos = (d, per, secs) => {
+    if(!d) return null;
+    const ev = (d.eventos || []).filter(e => e.periodo === per && secs.includes(e.servicio));
+    return { num: ev.filter(e => e.exito).length, den: ev.length };
+  };
+  const eventosTasa = (d, per, secs, motivo) => !d ? null :
+    (d.tasaEventos || []).filter(e => e.periodo === per && secs.includes(e.servicio) && (!motivo || e.motivo === motivo)).length;
+  const par = (num, den) => num === null ? null : { num, den };
+  const diasArm = (per, secs) => mens(vaa, per, secs, ['tet', 'tqt_arm']);
+  const diasTet = (per, secs) => mens(vaa, per, secs, ['tet']);
+  const kinesiologos = per => mens(accid, per, [TODO_SERVICIO], ['den']);
+
+  // Cada fila de la planilla: cómo se calcula un mes. k = por cuánto se multiplica (0 = valor absoluto).
+  const F = [];
+  const abs = (n, fn) => F.push({ n, k:0, fn });
+  const cociente = (n, k, fn, trim) => F.push({ n, k, fn, trim });
+
+  abs(1, per => mens(prest, per, SEC_PREST, ['num']));
+  cociente(2, 1, per => par(mens(prest, per, SEC_PREST, ['num']), kinesiologos(per)));
+  SEC_PREST.forEach((s, i) => {
+    abs(3 + i * 2, per => mens(prest, per, [s], ['num']));
+    cociente(4 + i * 2, 1, per => par(mens(prest, per, [s], ['num']), mens(prest, per, [s], ['den'])));
+  });
+  abs(13, per => diasArm(per, SEC_UTI4));
+  SEC_UTI4.forEach((s, i) => abs(14 + i, per => diasArm(per, [s])));
+  cociente(18, 1, per => {
+    // Pacientes del hospital: lo cargado en "Días de ARM por paciente"; si no, la suma por sector.
+    const den = mens(armPac, per, [TODO_SERVICIO], ['den']) ?? mens(pacArm, per, SEC_UTI4, ['num']);
+    return par(diasArm(per, SEC_UTI4), den);
+  });
+  SEC_UTI4.forEach((s, i) => cociente(19 + i, 1, per => {
+    const den = mens(pacArm, per, [s], ['num']);
+    return den === null ? null : par(diasArm(per, [s]), den);
+  }, true));
+  cociente(23, 100, per => exitos(extub, per, SEC_UTI4));
+  SEC_UTI4.forEach((s, i) => cociente(24 + i, 100, per => exitos(extub, per, [s]), true));
+  [[28, null], [33, 'autoextubacion'], [38, 'accidental']].forEach(([n0, motivo]) => {
+    cociente(n0, 1000, per => { const den = diasTet(per, SEC_UTI4); return den === null ? null : par(eventosTasa(extubNp, per, SEC_UTI4, motivo), den); });
+    SEC_UTI4.forEach((s, i) => cociente(n0 + 1 + i, 1000, per => {
+      const den = diasTet(per, [s]); return den === null ? null : par(eventosTasa(extubNp, per, [s], motivo), den);
+    }, true));
+  });
+  cociente(43, 100, per => exitos(decan, per, SEC_DECAN));
+  [['UCMM B', 'UCMM C'], ['Emergencias'], ['UTI A'], ['UTI B'], ['UTI C']]
+    .forEach((secs, i) => cociente(44 + i, 100, per => exitos(decan, per, secs), true));
+  // Decanulación no programada sobre pacientes traqueostomizados del mes.
+  cociente(49, 100, per => {
+    const num = eventosTasa(decanNp, per, SEC_DECAN);
+    return num === null ? null : { num, den: mens(pacTqt, per, SEC_DECAN, ['num']) };
+  });
+  // Balón: la estimación cargada en "Control de presión del balón" (realizados / programados).
+  // Si ese mes no está, quedan los programados: días de vía aérea artificial × 3.
+  cociente(50, 100, per => {
+    const num = mens(balon, per, SEC_UTI4, ['num']);
+    if(num !== null) return { num, den: mens(balon, per, SEC_UTI4, ['den']) };
+    const vaaDias = mens(vaa, per, (catalogo.find(x => x.clave === 'vaa') || {}).sectores || SEC_DECAN, ['tet', 'tqt_arm', 'tqt_esp']);
+    return vaaDias === null ? null : { num:null, den: vaaDias * 3 };
+  });
+  cociente(51, 1000, per => { const den = diasArm(per, SEC_UTI4); return den === null ? null : par(eventosTasa(navm, per, SEC_UTI4), den); });
+  cociente(52, 100, per => { const den = kinesiologos(per); return den === null ? null : par(mens(accid, per, [TODO_SERVICIO], ['num']), den); });
+  abs(53, per => acad ? (acad.actividades || []).filter(a => a.periodo === per).length : null);
+
+  const per = m => `${anio}-${String(m).padStart(2, '0')}`;
+  const L = c => ws.getColumn(c).letter;
+  const ponerNum = (cell, v) => { cell.value = v; cell.numFmt = '0'; cell.alignment = { horizontal:'center', vertical:'middle' }; };
+  const ponerTotal = (cell, formula, result, k) => {
+    cell.value = { formula, result };
+    cell.numFmt = k === 0 ? '0' : '0.00';
+    cell.alignment = { horizontal:'center', vertical:'middle' };
+  };
+  const conDatos = new Set();
+
+  for(const f of F){
+    const nr = filaDe.get(f.n);
+    if(!nr) continue;
+    for(let m = 1; m <= ultimo; m++){
+      const cf = 6 + (m - 1) * 2, ct = cf + 1;
+      const A = `${L(cf)}${nr}`, B = `${L(cf)}${nr + 1}`;
+      if(f.k === 0){
+        const v = f.fn(per(m));
+        if(v === null) continue;
+        ponerNum(ws.getCell(nr, cf), v);
+        ponerTotal(ws.getCell(nr, ct), A, v, 0);
+        conDatos.add(f.n);
+        continue;
+      }
+      if(f.trim && m % 3){
+        // Mes intermedio del trimestre.
+        ws.mergeCells(nr, cf, nr + 1, ct);
+        const c = ws.getCell(nr, cf);
+        c.value = `Próximo reporte ${MESES_LARGO[Math.ceil(m / 3) * 3 - 1]} ${anio}`;
+        c.alignment = { horizontal:'center', vertical:'middle', wrapText:true };
+        continue;
+      }
+      const meses = f.trim ? [m - 2, m - 1, m] : [m];
+      const vs = meses.map(x => f.fn(per(x)));
+      if(vs.some(v => v === null)) continue;            // falta cargar algún mes
+      const sumaF = key => vs.some(v => v[key] === null || v[key] === undefined) ? null
+        : { formula: vs.map(v => v[key]).join('+'), total: vs.reduce((a, v) => a + v[key], 0) };
+      const nu = sumaF('num'), de = sumaF('den');
+      if(nu) { const c = ws.getCell(nr, cf); if(f.trim) { c.value = { formula:nu.formula, result:nu.total }; c.numFmt = '0'; c.alignment = { horizontal:'center' }; } else ponerNum(c, nu.total); }
+      if(de) { const c = ws.getCell(nr + 1, cf); if(f.trim) { c.value = { formula:de.formula, result:de.total }; c.numFmt = '0'; c.alignment = { horizontal:'center' }; } else ponerNum(c, de.total); }
+      if(nu && de){
+        const res = de.total ? nu.total / de.total * f.k : 0;
+        ponerTotal(ws.getCell(nr, ct), `IF(${B}=0,0,${A}/${B}${f.k === 1 ? '' : '*' + f.k})`, Math.round(res * 100) / 100, f.k);
+      }
+      if(nu || de) conDatos.add(f.n);
+    }
+  }
+  return { filas: F.length, conDatos: conDatos.size };
+}
+
 let excelJs = null;
 function cargarExcelJs(){
   return excelJs || (excelJs = new Promise((ok, mal) => {
@@ -3390,6 +3542,7 @@ async function exportarSala(){
 
     ws.name = 'Sala de Situación';
     await hojaTodos(wb, anio, ultimo);
+    const kine = await hojaKinesio(wb, ExcelJS, anio, ultimo);
 
     const buf = await wb.xlsx.writeBuffer();
     const a = document.createElement('a');
@@ -3397,7 +3550,7 @@ async function exportarSala(){
     a.download = `Indicadores ${anio} - HBEE.xlsx`;
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-    btn.textContent = `Listo: ${catalogo.length} indicadores (${llenos.length} en la hoja de Sala de Situación)`;
+    btn.textContent = `Listo: ${catalogo.length} indicadores (${llenos.length} en Sala de Situación, ${kine.conDatos} de ${kine.filas} en Kinesio)`;
   } catch(e){
     console.error(e);
     btn.textContent = 'No se pudo armar: ' + e.message;
