@@ -3397,7 +3397,7 @@ async function exportarSala(){
     a.download = `Indicadores ${anio} - HBEE.xlsx`;
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-    btn.textContent = llenos.length ? `Listo: ${llenos.length} indicadores completados` : 'Listo (sin datos para ese año)';
+    btn.textContent = `Listo: ${catalogo.length} indicadores (${llenos.length} en la hoja de Sala de Situación)`;
   } catch(e){
     console.error(e);
     btn.textContent = 'No se pudo armar: ' + e.message;
