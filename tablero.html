@@ -329,7 +329,7 @@ svg.spark circle.medio{fill:var(--ambar)} svg.spark circle.bajo{fill:var(--rojo)
       <div class="estados" id="estados"></div>
       <div class="exportar">
         <div class="rotulo">Sala de Situación</div>
-        <p>La planilla de indicadores de UTI, mes a mes, con lo cargado en la app.</p>
+        <p>Un Excel con la planilla de UTI para Sala de Situación y, en otra hoja, todos los indicadores de la app, mes a mes.</p>
         <select id="anioExport" aria-label="Año de la planilla"></select>
         <button id="btnExportar">Descargar Excel</button>
       </div>
@@ -2980,7 +2980,7 @@ function resumen(b, d){
       if(!dentro.length) return { estado:'sindatos', valor:'—', detalle:'Sin meses cargados en el período', serie };
       const n = dentro.reduce((a, x) => a + x.num, 0), dd = dentro.reduce((a, x) => a + x.den, 0);
       const meses = new Set(dentro.map(x => x.periodo)).size;
-      return { estado:'razon', valor:fmtRazon(n / dd), num:n / dd, unidad:b.unidad || '', serie,
+      return { estado:'razon', valor:fmtRazon(n / dd), num:n / dd, fNum:n, fDen:dd, unidad:b.unidad || '', serie,
                detalle:`${n.toLocaleString('es-AR')} en total · ${meses} ${meses === 1 ? 'mes' : 'meses'}` };
     }
     if(t === 'mensual' && b.calculo === 'porcentaje'){
@@ -3052,7 +3052,7 @@ function resumen(b, d){
       const meta = `meta: menos de ${fmtSMR(META)}`;
       if(R.smr === null) return { estado:'sindatos', valor:'—', detalle:'Sin egresos con SAPS II en el período', serie:porMes, meta };
       return { estado:claseSMR(R.smr), valor:fmtSMR(R.smr), num:R.smr, unidad:'SMR', meta, serie:porMes,
-               saps:R.saps, obs:R.obs, fNum:R.muertes, fDen:R.n,
+               saps:R.saps, obs:R.obs, fNum:R.muertes, fDen:R.n, esperadas:R.esperadas,
                detalle:`${R.muertes} de ${R.n} fallecidos · se esperaban ${R.esperadas.toFixed(1).replace('.', ',')}` };
     }
     const base = filasDe(b, d);
@@ -3227,6 +3227,102 @@ function celdasSala(f, b, r){
   return { formula:'', total:red(r.num) };   // conteo (proyectos de investigación, por ejemplo)
 }
 
+/* ---------- Hoja 2: todos los indicadores de la app ----------
+   Uno por fila, agrupados por área como en el tablero (incluye los bundles armados con otros indicadores).
+   Cada mes lleva la fórmula (numerador/denominador) y el total; al final, el año completo.
+   Usa el sector elegido arriba en el tablero (por defecto, todos). */
+function celdasTodos(b, r){
+  if(!r || r.estado === 'na' || r.estado === 'sindatos' || r.num === null || r.num === undefined || !isFinite(r.num)) return null;
+  const dec = b.calculo === 'smr' ? 2 : (b.tipo === 'mensual' && b.calculo !== 'porcentaje' && b.calculo !== 'razon') || b.tipo === 'actividad' ? 0 : 1;
+  const total = Math.round(r.num * 10 ** dec) / 10 ** dec;
+  let formula = '';
+  if(b.calculo === 'smr') formula = r.esperadas ? `${r.fNum}/${Math.round(r.esperadas * 10) / 10}` : '';   // fallecidos / esperados
+  else if(b.tipo === 'tasa') formula = `${r.fNum}/${r.fDen}*${r.porCada || 1000}`;
+  else if(b.calculo === 'razon') formula = `${r.fNum}/${r.fDen}`;
+  else if(r.fDen !== undefined) formula = `${r.fNum}/${r.fDen}*100`;
+  return { formula, total, dec };
+}
+function comoSeMide(b, r){
+  if(r && r.estado === 'na') return r.detalle;
+  if(b.calculo === 'smr') return 'SMR: fallecidos / fallecidos esperados por SAPS II';
+  if(b.tipo === 'tasa') return r && r.unidad ? r.unidad : 'tasa por 1.000 días';
+  if(b.calculo === 'razon') return b.unidad || 'razón';
+  if(b.tipo === 'actividad') return 'clases dictadas';
+  if(b.tipo === 'mensual' && b.calculo !== 'porcentaje') return b.unidad || 'cantidad en el mes';
+  if(b.tipo === 'compuesto') return '% de camas-día con todos los puntos cumplidos';
+  if(b.propio) return '% de oportunidades con higiene';
+  return '%';
+}
+
+async function hojaTodos(wb, anio, ultimo){
+  const ws = wb.addWorksheet('Todos los indicadores', { views:[{ state:'frozen', xSplit:3, ySplit:4 }] });
+  const sel = sectorElegido();
+  const nMes = 12, col0 = 4;                                   // D = enero
+  const borde = { top:{style:'thin'}, left:{style:'thin'}, bottom:{style:'thin'}, right:{style:'thin'} };
+  const fondo = c => ({ type:'pattern', pattern:'solid', fgColor:{ argb:c } });
+
+  ws.getCell('A1').value = 'Indicadores de calidad · Hospital del Bicentenario Esteban Echeverría';
+  ws.getCell('A1').font = { bold:true, size:14 };
+  ws.getCell('A2').value = `Año ${anio} · ${sel ? sel.etiqueta : 'Todos los sectores'} · generado el ${new Date().toLocaleDateString('es-AR')} desde el tablero`;
+  ws.getCell('A2').font = { italic:true, color:{ argb:'FF555555' } };
+
+  // Encabezados: Indicador | Cómo se mide | Meta | ENE (Fórmula, Total) … DIC | AÑO
+  const h3 = ws.getRow(3), h4 = ws.getRow(4);
+  [['Indicador', 1], ['Cómo se mide', 2], ['Meta', 3]].forEach(([t, c]) => { h3.getCell(c).value = t; ws.mergeCells(3, c, 4, c); });
+  const hasta = ultimo === 12 ? '' : ultimo ? ` (ene–${MESES_SALA[ultimo - 1].toLowerCase()})` : '';
+  [...MESES_SALA.map(m => `${m}-${String(anio).slice(2)}`), `AÑO ${anio}${hasta}`].forEach((m, i) => {
+    const c = col0 + i * 2;
+    h3.getCell(c).value = m; ws.mergeCells(3, c, 3, c + 1);
+    h4.getCell(c).value = 'Fórmula'; h4.getCell(c + 1).value = 'Total';
+  });
+  for(const row of [h3, h4]) for(let c = 1; c <= col0 + (nMes + 1) * 2 - 1; c++){
+    const cell = row.getCell(c);
+    cell.font = { bold:true, color:{ argb:'FFFFFFFF' } }; cell.fill = fondo('FF0B3A57'); cell.border = borde;
+    cell.alignment = { horizontal:'center', vertical:'middle', wrapText:true };
+  }
+  ws.getColumn(1).width = 40; ws.getColumn(2).width = 30; ws.getColumn(3).width = 16;
+  for(let i = 0; i <= nMes; i++){ ws.getColumn(col0 + i * 2).width = 13; ws.getColumn(col0 + i * 2 + 1).width = 9; }
+
+  // Mismo orden que el tablero: por área, en el orden del catálogo.
+  const areas = [];
+  catalogo.forEach(b => { const n = areaDe(b); let a = areas.find(x => x.nombre === n); if(!a) areas.push(a = { nombre:n, items:[] }); a.items.push(b); });
+
+  let fila = 5;
+  for(const a of areas){
+    const ra = ws.getRow(fila++);
+    ra.getCell(1).value = a.nombre;
+    for(let c = 1; c <= col0 + (nMes + 1) * 2 - 1; c++){ const cell = ra.getCell(c); cell.font = { bold:true }; cell.fill = fondo('FFE8F1F7'); cell.border = borde; }
+    for(const b of a.items){
+      const d = await datosDe(b, false);
+      // El año, hasta el último mes cerrado (igual que las columnas de los meses).
+      const anual = ultimo ? conRango(rangoDe('fechas', { desde:`${anio}-01-01`, hasta: finDeMes(`${anio}-${String(ultimo).padStart(2, '0')}`) }),
+                                      () => resumen(b, d)) : null;
+      const r = ws.getRow(fila++);
+      r.getCell(1).value = b.nombre;
+      r.getCell(2).value = comoSeMide(b, anual);
+      r.getCell(3).value = anual && anual.meta && anual.estado !== 'na' ? anual.meta : '';
+      for(let m = 1; m <= nMes + 1; m++){
+        if(m <= nMes && m > ultimo) continue;
+        const rr = m <= nMes
+          ? conRango(rangoDe('mesesp', { mes: `${anio}-${String(m).padStart(2, '0')}` }), () => resumen(b, d))
+          : anual;
+        const c = celdasTodos(b, rr);
+        if(!c) continue;
+        const cf = r.getCell(col0 + (m - 1) * 2), ct = r.getCell(col0 + (m - 1) * 2 + 1);
+        cf.value = c.formula; ct.value = c.total;
+        ct.numFmt = c.dec === 0 ? '0' : c.dec === 2 ? '0.00' : '0.0';
+        if(m > nMes){ cf.font = { bold:true }; ct.font = { bold:true }; }
+      }
+      for(let c = 1; c <= col0 + (nMes + 1) * 2 - 1; c++){
+        const cell = r.getCell(c); cell.border = borde;
+        cell.alignment = { vertical:'middle', wrapText: c <= 3, horizontal: c <= 3 ? 'left' : 'center' };
+      }
+    }
+  }
+  ws.getCell(`A${fila + 1}`).value = 'Los meses en blanco no tienen datos cargados (o el indicador no se mide en ese sector). El mes en curso no se incluye.';
+  ws.getCell(`A${fila + 1}`).font = { italic:true, color:{ argb:'FF555555' } };
+}
+
 let excelJs = null;
 function cargarExcelJs(){
   return excelJs || (excelJs = new Promise((ok, mal) => {
@@ -3292,10 +3388,13 @@ async function exportarSala(){
       if(algo) llenos.push(f.n);
     }
 
+    ws.name = 'Sala de Situación';
+    await hojaTodos(wb, anio, ultimo);
+
     const buf = await wb.xlsx.writeBuffer();
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([buf], { type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
-    a.download = `Indicadores UTI ${anio} - ${etiqueta.replace(/[()+]/g, '').replace(/\s+/g, ' ').trim()}.xlsx`;
+    a.download = `Indicadores ${anio} - HBEE.xlsx`;
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 4000);
     btn.textContent = llenos.length ? `Listo: ${llenos.length} indicadores completados` : 'Listo (sin datos para ese año)';
