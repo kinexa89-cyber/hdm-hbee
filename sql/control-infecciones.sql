@@ -198,10 +198,13 @@ begin
       'insert into public.hdm_bundles (%1$s) select %1$s from jsonb_populate_record(null::public.hdm_bundles, $1)', v_cols)
     -- De la fila modelo se vacía lo que la ataría a otro indicador (grupo, cálculos, Kinexa…).
     using (select to_jsonb(b)
-                  || coalesce((select jsonb_object_agg(k, null) from jsonb_object_keys(to_jsonb(b)) k
-                                where k in ('grupo','calculo','unidad','desde_kinexa','denominador_bundle',
-                                            'denominador_items','fuente_bundle','fuente_items','meta','umbral')), '{}'::jsonb)
+                  -- (solo las columnas que aceptan vacío; las obligatorias, como la meta, quedan como en el modelo)
+                  || coalesce((select jsonb_object_agg(c.column_name, null) from information_schema.columns c
+                                where c.table_schema = 'public' and c.table_name = 'hdm_bundles' and c.is_nullable = 'YES'
+                                  and c.column_name in ('grupo','calculo','unidad','denominador_bundle',
+                                                        'denominador_items','fuente_bundle','fuente_items')), '{}'::jsonb)
                   || jsonb_strip_nulls(jsonb_build_object(
+                       'desde_kinexa', case when to_jsonb(b) ? 'desde_kinexa' then false end,
                        'propio', case when to_jsonb(b) ? 'propio' then false end,
                        'pide_cama', case when to_jsonb(b) ? 'pide_cama' then true end))
                   || jsonb_build_object(
