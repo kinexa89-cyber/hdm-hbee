@@ -1,0 +1,665 @@
+<!DOCTYPE html>
+<html lang="es-AR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0A131B">
+<meta name="color-scheme" content="dark">
+<meta name="robots" content="noindex">
+<title>Control de Infecciones · Paquetes de medidas · HBEE</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --azul-900:#D6E7F3; --azul-700:#62AEE2; --azul-500:#4A9AD3; --azul-050:#172A3A;
+  --papel:#0D151C; --superficie:#151F29; --superficie-2:#1A2632;
+  --tinta:#E3EBF1; --tinta-suave:#8DA0AF; --linea:#25333F;
+  --verde:#3FBF87; --ambar:#E3A83D; --rojo:#F06E50; --oro:#E6C452;
+  --cabecera:#0A131B; --cabecera-texto:#7FA6C0; --boton:#2475AD;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{font-family:'IBM Plex Sans',system-ui,-apple-system,'Segoe UI',sans-serif;background:var(--papel);color:var(--tinta);font-size:16px;line-height:1.45}
+.oculto{display:none !important}
+button{font-family:inherit;cursor:pointer}
+header{background:var(--cabecera);color:#fff;padding:14px 20px;border-bottom:1px solid var(--linea)}
+header .interno{max-width:1180px;margin:0 auto;display:flex;align-items:center;gap:14px}
+header img{width:36px;height:36px;border-radius:9px}
+header h1{margin:0;font-size:1rem;font-weight:600;line-height:1.25;flex:1;min-width:0}
+header h1 span{display:block;font-weight:400;font-size:.78rem;color:var(--cabecera-texto);margin-top:1px}
+header a,header button{color:#fff;border:1px solid rgba(255,255,255,.3);background:transparent;border-radius:8px;padding:7px 11px;font-size:.8rem;text-decoration:none;white-space:nowrap}
+main{max-width:1180px;margin:0 auto;padding:20px}
+
+/* clave */
+.puerta{max-width:420px;margin:8vh auto 0;background:var(--superficie);border:1px solid var(--linea);border-radius:14px;padding:26px 22px}
+.puerta h2{margin:0 0 6px;font-size:1.1rem}
+.puerta p{margin:0 0 18px;font-size:.86rem;color:var(--tinta-suave)}
+.puerta label{display:block;font-size:.8rem;color:var(--tinta-suave);margin-bottom:6px}
+.puerta input{width:100%;padding:13px 14px;border:1px solid var(--linea);border-radius:10px;background:var(--papel);color:var(--tinta);font-size:16px;font-family:inherit}
+.boton{width:100%;margin-top:14px;padding:14px;border:0;border-radius:10px;background:var(--boton);color:#fff;font-weight:600;font-size:1rem}
+.boton[disabled]{opacity:.55}
+.aviso{margin-top:12px;padding:10px 12px;border-radius:10px;font-size:.85rem;background:#3A1C14;color:#F3A58F;border:1px solid #5A2A1E}
+
+/* filtros */
+.filtros{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:18px;align-items:center}
+.filtros select{padding:9px 12px;border:1px solid var(--linea);border-radius:9px;background:var(--superficie);font-family:inherit;font-size:.85rem;color:var(--tinta);flex:1 1 180px;min-width:0}
+.filtros button{padding:9px 14px;border:1px solid var(--borde,#24415A);border-radius:9px;background:var(--azul-050);color:var(--azul-700);font-size:.85rem;font-weight:600;flex:0 0 auto}
+.contexto{font-size:.82rem;color:var(--tinta-suave);margin:-6px 0 18px}
+.contexto b{color:var(--tinta);font-weight:600}
+
+/* tarjetas */
+.grillaKpi{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px;margin-bottom:18px}
+.kpi{background:var(--superficie);border:1px solid var(--linea);border-radius:14px;padding:14px;text-align:left;color:inherit;font:inherit;display:flex;flex-direction:column;gap:4px;min-width:0}
+.kpi.activo{border-color:var(--azul-500);box-shadow:0 0 0 2px rgba(74,154,211,.35) inset}
+.kpi .nombre{font-size:.78rem;font-weight:600;color:var(--tinta-suave);text-transform:uppercase;letter-spacing:.06em;display:flex;align-items:center;gap:7px}
+.kpi .nombre i{width:9px;height:9px;border-radius:50%;background:var(--linea)}
+.kpi strong{font-size:2rem;font-weight:700;line-height:1.05;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.kpi small{font-size:.76rem;color:var(--tinta-suave)}
+.oro{color:var(--oro)} .alto{color:var(--verde)} .medio{color:var(--ambar)} .bajo{color:var(--rojo)} .sd{color:var(--tinta-suave)}
+i.oro{background:var(--oro)!important} i.alto{background:var(--verde)!important} i.medio{background:var(--ambar)!important} i.bajo{background:var(--rojo)!important}
+.estadoTxt{font-size:.72rem;font-weight:600}
+
+.fila{display:grid;grid-template-columns:1fr;gap:18px;margin-bottom:18px;align-items:start}
+#tablaRondas td:nth-child(2),#tablaRondas td:nth-child(3),#tablaRondas th:nth-child(2),#tablaRondas th:nth-child(3){text-align:left}
+@media (min-width:860px){ .fila.dos{grid-template-columns:1fr 1fr} }
+.panel{background:var(--superficie);border:1px solid var(--linea);border-radius:14px;padding:18px;min-width:0}
+.panel h2{margin:0 0 3px;font-size:.98rem;font-weight:600}
+.panel p.sub{margin:0 0 14px;font-size:.8rem;color:var(--tinta-suave)}
+
+/* barras por medida */
+.medida{display:grid;grid-template-columns:minmax(0,1fr) 64px;gap:4px 10px;align-items:center;padding:7px 0;border-bottom:1px solid var(--linea)}
+.medida:last-child{border-bottom:0}
+.medida .txt{font-size:.84rem}
+.medida .txt small{color:var(--tinta-suave);font-size:.72rem;margin-left:4px}
+.medida .val{text-align:right;font-weight:600;font-variant-numeric:tabular-nums;font-size:.9rem}
+.medida .pista{grid-column:1/-1;height:8px;border-radius:4px;background:var(--azul-050);overflow:hidden}
+.medida .pista u{display:block;height:100%;border-radius:4px;text-decoration:none}
+u.oro{background:var(--oro)} u.alto{background:var(--verde)} u.medio{background:var(--ambar)} u.bajo{background:var(--rojo)}
+.medida.todo .txt{font-weight:600}
+
+/* tendencia */
+svg.tend{width:100%;height:auto;display:block}
+svg .eje{stroke:var(--linea);stroke-width:1}
+svg .meta{stroke:var(--tinta-suave);stroke-width:1;stroke-dasharray:4 4}
+svg .linea{fill:none;stroke:var(--azul-700);stroke-width:2}
+svg .punto{stroke:var(--superficie);stroke-width:2}
+svg .punto.oro{fill:var(--oro)} svg .punto.alto{fill:var(--verde)} svg .punto.medio{fill:var(--ambar)} svg .punto.bajo{fill:var(--rojo)}
+svg text{fill:var(--tinta-suave);font-size:11px;font-family:inherit}
+svg text.valor{fill:var(--tinta);font-size:11.5px;font-weight:600}
+
+/* tablas */
+table{width:100%;border-collapse:collapse;font-size:.84rem}
+th,td{padding:8px 6px;border-bottom:1px solid var(--linea);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th{font-size:.72rem;font-weight:600;color:var(--tinta-suave);text-transform:uppercase;letter-spacing:.05em}
+td b{font-weight:600}
+.scroll{overflow-x:auto}
+.nota{font-size:.76rem;color:var(--tinta-suave);margin:10px 0 0}
+.chipsAisl{display:flex;flex-wrap:wrap;gap:8px}
+.chipsAisl div{flex:1 1 120px;background:var(--superficie-2);border:1px solid var(--linea);border-radius:10px;padding:10px 12px}
+.chipsAisl b{display:block;font-size:1.4rem;font-weight:700;font-variant-numeric:tabular-nums}
+.chipsAisl span{font-size:.76rem;color:var(--tinta-suave)}
+.leyenda{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:.74rem;color:var(--tinta-suave);margin:0 0 14px}
+.leyenda span{display:flex;align-items:center;gap:5px}
+.leyenda i{width:9px;height:9px;border-radius:50%}
+.credito{text-align:center;font-size:.72rem;color:var(--tinta-suave);padding:16px 20px 26px;margin:0}
+</style>
+</head>
+<body>
+<header>
+  <div class="interno">
+    <img src="logo.png" alt="" onerror="this.style.display='none'">
+    <h1>Control de Infecciones · Paquetes de medidas
+      <span>Hospital del Bicentenario Esteban Echeverría · acceso restringido</span></h1>
+    <a href="tablero.html">Tablero general</a>
+    <button id="btnSalir" class="oculto">Salir</button>
+  </div>
+</header>
+
+<main>
+  <!-- ============ Clave ============ -->
+  <section id="vistaClave" class="puerta">
+    <h2>Bundles Control de Infecciones</h2>
+    <p>Estos resultados son de uso interno de Control de Infecciones. Escribí la clave para verlos.</p>
+    <form id="formClave">
+      <label for="inClave">Clave</label>
+      <input id="inClave" type="password" autocomplete="current-password" required>
+      <button class="boton" id="btnEntrar" type="submit">Entrar</button>
+      <div class="aviso oculto" id="avisoClave"></div>
+    </form>
+  </section>
+
+  <!-- ============ Tablero ============ -->
+  <section id="vistaTablero" class="oculto">
+    <div class="filtros">
+      <select id="fPeriodo" aria-label="Período"></select>
+      <select id="fSector" aria-label="Sector"></select>
+      <button id="btnExcel">Descargar Excel</button>
+    </div>
+    <p class="contexto" id="contexto">Cargando…</p>
+    <div class="leyenda">
+      <span><i class="oro"></i>95% o más</span><span><i class="alto"></i>80 a 95%</span>
+      <span><i class="medio"></i>60 a 80%</span><span><i class="bajo"></i>menos de 60%</span>
+      <span>· Cumplimiento todo o nada: el paciente cumple el paquete solo si cumple todas las medidas.</span>
+    </div>
+    <div class="grillaKpi" id="kpis"></div>
+
+    <div class="fila dos">
+      <div class="panel">
+        <h2 id="tituloTend">Cumplimiento por mes</h2>
+        <p class="sub" id="subTend">—</p>
+        <svg class="tend" id="tendencia" viewBox="0 0 700 220" role="img" aria-label="Cumplimiento por mes"></svg>
+      </div>
+      <div class="panel">
+        <h2 id="tituloMedidas">Adherencia por medida</h2>
+        <p class="sub" id="subMedidas">De la que menos se cumple a la que más.</p>
+        <div id="medidas"></div>
+      </div>
+    </div>
+
+    <div class="fila dos">
+      <div class="panel">
+        <h2 id="tituloSectores">Por sector</h2>
+        <p class="sub">Pacientes con el dispositivo y cuántos cumplen el paquete entero, en el período elegido.</p>
+        <div class="scroll"><table id="tablaSectores"></table></div>
+      </div>
+      <div class="panel">
+        <h2>Aislamientos</h2>
+        <p class="sub" id="subAisl">Pacientes en cada tipo de aislamiento, sumando las rondas del período.</p>
+        <div class="chipsAisl" id="aislamientos"></div>
+        <p class="nota" id="notaAisl"></p>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>Rondas del período</h2>
+      <p class="sub">Las más recientes primero. Las que dicen «planilla» vienen de la planilla de Drive (oct 2025 – nov 2026).</p>
+      <div class="scroll"><table id="tablaRondas"></table></div>
+      <button class="boton oculto" id="btnMasRondas" style="background:var(--azul-050);color:var(--azul-700)">Ver más</button>
+    </div>
+    <p class="nota" id="notaHistorico"></p>
+  </section>
+</main>
+<p class="credito">Elaborado por Lic. Klogo Daniel Rodriguez</p>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+const SUPABASE_URL  = 'https://zughpawzljguixbpfuks.supabase.co';
+const SUPABASE_ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inp1Z2hwYXd6bGpndWl4YnBmdWtzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODg0MzA3NzksImV4cCI6MjEwNDAwNjc3OX0.UscegV-DzTDK-meFGr6J-qnNXGve6_wlBZHDUEsQpso';
+const db = supabase.createClient(SUPABASE_URL, SUPABASE_ANON, { auth: { persistSession:false } });
+
+const $ = id => document.getElementById(id);
+const ver = (id, si) => $(id).classList.toggle('oculto', !si);
+const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' })[c]);
+const MESES = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+const mesLargo = p => { const [a, m] = p.split('-'); return `${MESES[m - 1]} ${a}`; };
+const mesCorto = p => { const [a, m] = p.split('-'); return `${MESES[m - 1].slice(0, 3)} ${a.slice(2)}`; };
+const fechaLegible = iso => { const [a, m, d] = iso.split('-'); return `${d}/${m}/${a}`; };
+const pct = (a, b) => b ? Math.round(a / b * 1000) / 10 : null;
+const fmt = p => p === null ? '—' : p.toFixed(1).replace('.', ',') + '%';
+// Mismos umbrales que el resto de la app: rojo < 60, amarillo 60-80, verde 80-95, dorado ≥ 95.
+const clase = p => p === null ? 'sd' : p >= 95 ? 'oro' : p >= 80 ? 'alto' : p >= 60 ? 'medio' : 'bajo';
+const ESTADO = { oro:'Excelente', alto:'En meta', medio:'Atención', bajo:'Fuera de meta', sd:'Sin datos' };
+
+const PAQUETES = [
+  { clave:'avm', nombre:'AVM', largo:'Asistencia ventilatoria mecánica' },
+  { clave:'avc', nombre:'AVC', largo:'Acceso venoso central' },
+  { clave:'avp', nombre:'AVP', largo:'Acceso venoso periférico' },
+  { clave:'sv',  nombre:'SV',  largo:'Sonda vesical' },
+  { clave:'hdm', nombre:'Lavado de manos', largo:'Lavado de manos (5 momentos)' }
+];
+const MOMENTOS = [['m1','Momento 1 · antes del contacto con el paciente'], ['m2','Momento 2 · antes de una técnica aséptica'],
+  ['m3','Momento 3 · después de la exposición a fluidos'], ['m4','Momento 4 · después del contacto con el paciente'],
+  ['m5','Momento 5 · después del contacto con el entorno']];
+const AISL = [['contacto','Contacto'], ['expandido','Expandido'], ['respiratorio','Respiratorio'], ['gotas','Gotas'], ['neutropenia','Neutropenia']];
+const SECTORES = ['UTI A','UTI B','UTI C','Emergencias','UCMM B','UCMM C'];
+const GRUPOS_SECTOR = [['', 'Todos los sectores', SECTORES], ['uti', 'UTI (A + B + C)', ['UTI A','UTI B','UTI C']],
+  ...SECTORES.map(s => [s, s, [s]]), ['ucmm', 'UCMM B + C', ['UCMM B','UCMM C']]];
+const NOMBRE_HOJA = { 'UTI A':'UTI A', 'UTI B':'UTI B', 'UTI C':'UTI C', 'Emergencias':'EMERGENCIAS',
+                      'UCMM B':'C. MODERADOS (UCMM B)', 'UCMM C':'C. INTERMEDIOS (UCMM C)' };
+
+let clave = sessionStorage.getItem('ic-clave') || '';
+let datos = null;         // { items, rondas }
+let elegido = 'avm';
+let rondasVisibles = 30;
+
+/* ---------- Entrar ---------- */
+$('formClave').addEventListener('submit', async e => {
+  e.preventDefault();
+  ver('avisoClave', false);
+  const c = $('inClave').value;
+  if(!c) return;
+  $('btnEntrar').disabled = true; $('btnEntrar').textContent = 'Verificando…';
+  const ok = await traer(c);
+  $('btnEntrar').disabled = false; $('btnEntrar').textContent = 'Entrar';
+  if(ok){ clave = c; sessionStorage.setItem('ic-clave', c); $('inClave').value = ''; abrir(); }
+});
+$('btnSalir').addEventListener('click', () => {
+  sessionStorage.removeItem('ic-clave'); clave = ''; datos = null;
+  ver('vistaTablero', false); ver('btnSalir', false); ver('vistaClave', true);
+});
+
+async function traer(c){
+  const { data, error } = await db.rpc('ic_tablero', { p_clave: c });
+  const msg = error ? (error.message || 'No se pudo conectar.') : data && data.error;
+  if(msg){
+    $('avisoClave').textContent = msg; ver('avisoClave', true);
+    ver('vistaTablero', false); ver('btnSalir', false); ver('vistaClave', true);
+    return false;
+  }
+  datos = data;
+  return true;
+}
+
+function abrir(){
+  ver('vistaClave', false); ver('vistaTablero', true); ver('btnSalir', true);
+  armarFiltros(); pintar();
+}
+
+/* ---------- Filtros ---------- */
+function armarFiltros(){
+  const meses = [...new Set(datos.rondas.map(r => r.fecha.slice(0, 7)))].sort().reverse();
+  const trimestres = [...new Set(meses.map(m => `${m.slice(0, 4)}-T${Math.ceil(Number(m.slice(5)) / 3)}`))];
+  const actual = $('fPeriodo').value || 'u6';
+  $('fPeriodo').innerHTML =
+    '<optgroup label="Rango"><option value="u3">Últimos 3 meses</option><option value="u6">Últimos 6 meses</option>' +
+    '<option value="u12">Últimos 12 meses</option><option value="todo">Todo</option></optgroup>' +
+    `<optgroup label="Trimestre">${trimestres.map(t => `<option value="${t}">${t.slice(6)}º trimestre ${t.slice(0, 4)}</option>`).join('')}</optgroup>` +
+    `<optgroup label="Mes">${meses.map(m => `<option value="${m}">${mesLargo(m)}</option>`).join('')}</optgroup>`;
+  $('fPeriodo').value = [...$('fPeriodo').options].some(o => o.value === actual) ? actual : 'u6';
+  const s = $('fSector').value;
+  $('fSector').innerHTML = GRUPOS_SECTOR.map(([v, t]) => `<option value="${v}">${t}</option>`).join('');
+  $('fSector').value = s || '';
+}
+$('fPeriodo').addEventListener('change', () => { rondasVisibles = 30; pintar(); });
+$('fSector').addEventListener('change', () => { rondasVisibles = 30; pintar(); });
+
+// Meses que abarca el período elegido (de más viejo a más nuevo).
+function mesesDelPeriodo(){
+  const v = $('fPeriodo').value;
+  const todos = [...new Set(datos.rondas.map(r => r.fecha.slice(0, 7)))].sort();
+  if(/^\d{4}-\d{2}$/.test(v)) return [v];
+  if(/-T\d$/.test(v)){
+    const a = v.slice(0, 4), t = Number(v.slice(6));
+    return [1, 2, 3].map(i => `${a}-${String((t - 1) * 3 + i).padStart(2, '0')}`);
+  }
+  if(v === 'todo') return todos;
+  const n = Number(v.slice(1));
+  const hoy = new Date(); const out = [];
+  for(let i = n - 1; i >= 0; i--){
+    const d = new Date(hoy.getFullYear(), hoy.getMonth() - i, 1);
+    out.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`);
+  }
+  return out;
+}
+const sectoresElegidos = () => (GRUPOS_SECTOR.find(g => g[0] === $('fSector').value) || GRUPOS_SECTOR[0])[2];
+function rondasFiltradas(meses = mesesDelPeriodo(), sectores = sectoresElegidos()){
+  const ms = new Set(meses), ss = new Set(sectores);
+  return datos.rondas.filter(r => ms.has(r.fecha.slice(0, 7)) && ss.has(r.servicio));
+}
+
+/* ---------- Cuentas ---------- */
+// Suma un paquete (o el lavado de manos) en un conjunto de rondas.
+function sumar(rondas, paq){
+  if(paq === 'hdm'){
+    const m = {}; let si = 0, no = 0;
+    for(const r of rondas) for(const [k, v] of Object.entries(r.hdm || {})){
+      m[k] = m[k] || { si:0, no:0 }; m[k].si += v.si || 0; m[k].no += v.no || 0; si += v.si || 0; no += v.no || 0;
+    }
+    return { pacientes: si + no, cumple: si, momentos: m };
+  }
+  const t = { pacientes:0, cumple:0, flebitis:0, fallas:{}, evaluados:{} };
+  for(const r of rondas){
+    const p = (r.paquetes || {})[paq]; if(!p) continue;
+    t.pacientes += p.pacientes || 0; t.cumple += p.cumple || 0; t.flebitis += p.flebitis || 0;
+    for(const [k, n] of Object.entries(p.fallas || {})) t.fallas[k] = (t.fallas[k] || 0) + n;
+    for(const [k, n] of Object.entries(p.evaluados || {})) t.evaluados[k] = (t.evaluados[k] || 0) + n;
+  }
+  return t;
+}
+const itemsDe = paq => (datos.items || []).filter(i => i.paquete === paq);
+
+/* ---------- Pintar ---------- */
+function pintar(){
+  const meses = mesesDelPeriodo();
+  const rs = rondasFiltradas(meses);
+  const camas = rs.reduce((a, r) => a + (r.camas || 0), 0);
+  $('contexto').innerHTML = rs.length
+    ? `<b>${rs.length}</b> ${rs.length === 1 ? 'ronda' : 'rondas'} · <b>${camas}</b> pacientes relevados · ` +
+      `${meses.length === 1 ? mesLargo(meses[0]) : `${mesLargo(meses[0])} a ${mesLargo(meses[meses.length - 1])}`}`
+    : 'No hay rondas en ese período y sector.';
+
+  $('kpis').innerHTML = PAQUETES.map(p => {
+    const t = sumar(rs, p.clave);
+    const v = pct(t.cumple, t.pacientes), c = clase(v);
+    const det = p.clave === 'hdm' ? `${t.cumple} de ${t.pacientes} oportunidades`
+      : `${t.cumple} de ${t.pacientes} pacientes`;
+    return `<button class="kpi${elegido === p.clave ? ' activo' : ''}" data-paq="${p.clave}">
+      <span class="nombre"><i class="${c}"></i>${p.nombre}</span>
+      <strong class="${c}">${fmt(v)}</strong>
+      <span class="estadoTxt ${c}">${ESTADO[c]}</span><small>${t.pacientes ? det : 'sin datos'}</small></button>`;
+  }).join('');
+
+  pintarTendencia(); pintarMedidas(rs); pintarSectores(meses); pintarAislamientos(rs); pintarRondas(rs);
+  const hayPlanilla = datos.rondas.some(r => r.origen === 'planilla');
+  $('notaHistorico').textContent = hayPlanilla
+    ? 'Hasta noviembre de 2026 los datos vienen de la planilla de Drive, que se llenaba por conteo del sector: ahí el cumplimiento del paquete se calculó restando las medidas incumplidas, y las medidas nuevas del cartel (cuff, válvulas, sitio visible, prolongador bifurcado, meato) y el lavado de manos no estaban. Desde que se carga en la app, cada paciente se releva por separado.'
+    : '';
+}
+$('kpis').addEventListener('click', e => {
+  const b = e.target.closest('.kpi'); if(!b) return;
+  elegido = b.dataset.paq; pintar();
+});
+
+function pintarTendencia(){
+  const p = PAQUETES.find(x => x.clave === elegido);
+  $('tituloTend').textContent = `${p.nombre}: cumplimiento por mes`;
+  // La tendencia muestra hasta 12 meses que terminan en el último del período.
+  const fin = mesesDelPeriodo().slice(-1)[0];
+  const todos = [...new Set(datos.rondas.map(r => r.fecha.slice(0, 7)))].sort().filter(m => m <= fin).slice(-12);
+  const serie = todos.map(m => { const t = sumar(rondasFiltradas([m]), elegido); return { mes:m, p:pct(t.cumple, t.pacientes), n:t.pacientes }; })
+    .filter(s => s.p !== null);
+  $('subTend').textContent = `${elegido === 'hdm' ? 'Oportunidades en que hubo lavado' : 'Pacientes que cumplen el paquete entero'}, ` +
+    `${(GRUPOS_SECTOR.find(g => g[0] === $('fSector').value) || GRUPOS_SECTOR[0])[1]}. Hasta 12 meses.`;
+  const svg = $('tendencia');
+  if(!serie.length){ svg.innerHTML = '<text x="350" y="110" text-anchor="middle">Sin datos</text>'; return; }
+  const W = 700, H = 220, mx = 40, my = 30;
+  const x = i => serie.length === 1 ? W / 2 : mx + i * (W - mx * 2) / (serie.length - 1);
+  const y = v => H - my - (v / 100) * (H - my * 2);
+  let out = '';
+  [0, 50, 100].forEach(v => {
+    out += `<line class="eje" x1="${mx - 8}" y1="${y(v)}" x2="${W - 8}" y2="${y(v)}"></line><text x="0" y="${y(v) + 4}">${v}%</text>`;
+  });
+  out += `<line class="meta" x1="${mx - 8}" y1="${y(80)}" x2="${W - 8}" y2="${y(80)}"></line>` +
+         `<text x="${W - 8}" y="${y(80) - 5}" text-anchor="end">objetivo 80%</text>`;
+  if(serie.length > 1) out += `<path class="linea" d="${serie.map((s, i) => `${i ? 'L' : 'M'}${x(i)},${y(s.p)}`).join(' ')}"></path>`;
+  serie.forEach((s, i) => {
+    out += `<g><title>${mesLargo(s.mes)}: ${fmt(s.p)} (${s.n} ${elegido === 'hdm' ? 'oportunidades' : 'pacientes'})</title>` +
+      `<circle cx="${x(i)}" cy="${y(s.p)}" r="14" fill="transparent"></circle>` +
+      `<circle class="punto ${clase(s.p)}" cx="${x(i)}" cy="${y(s.p)}" r="5"></circle></g>`;
+    // Con muchos meses, un valor sí y uno no (siempre el último).
+    if(serie.length <= 8 || (serie.length - 1 - i) % 2 === 0)
+      out += `<text class="valor" x="${x(i)}" y="${y(s.p) - 11}" text-anchor="middle">${Math.round(s.p)}%</text>`;
+    out += `<text x="${x(i)}" y="${H - 6}" text-anchor="middle">${mesCorto(s.mes)}</text>`;
+  });
+  svg.innerHTML = out;
+}
+
+function filaMedida(txt, v, n, extra){
+  const c = clase(v);
+  return `<div class="medida${extra ? ' ' + extra : ''}" title="${esc(txt)}: ${fmt(v)}">
+    <span class="txt">${esc(txt)}<small>${n ? `n = ${n}` : 'sin datos'}</small></span><span class="val ${c}">${fmt(v)}</span>
+    <span class="pista"><u class="${c}" style="width:${v || 0}%"></u></span></div>`;
+}
+function pintarMedidas(rs){
+  const p = PAQUETES.find(x => x.clave === elegido);
+  const t = sumar(rs, elegido);
+  if(elegido === 'hdm'){
+    $('tituloMedidas').textContent = 'Lavado de manos por momento';
+    $('subMedidas').textContent = 'Oportunidades observadas en las rondas y en cuántas hubo lavado.';
+    $('medidas').innerHTML = MOMENTOS.map(([k, txt]) => {
+      const m = t.momentos[k] || { si:0, no:0 };
+      return filaMedida(txt, pct(m.si, m.si + m.no), m.si + m.no);
+    }).join('') || '<p class="nota">Sin datos.</p>';
+    return;
+  }
+  $('tituloMedidas').textContent = `${p.nombre}: adherencia por medida`;
+  $('subMedidas').textContent = 'Pacientes que cumplen cada medida, de la que menos se cumple a la que más.';
+  const filas = itemsDe(elegido).map(i => {
+    const n = t.evaluados[i.clave] || 0;
+    return { txt: i.texto + (i.activo ? '' : ' (ya no se releva)'), n, v: n ? pct(n - (t.fallas[i.clave] || 0), n) : null };
+  }).filter(f => f.n).sort((a, b) => a.v - b.v);
+  const noMedidas = itemsDe(elegido).filter(i => !t.evaluados[i.clave]).map(i => i.texto);
+  $('medidas').innerHTML = filaMedida('Paquete completo (todo o nada)', pct(t.cumple, t.pacientes), t.pacientes, 'todo') +
+    filas.map(f => filaMedida(f.txt, f.v, f.n)).join('') +
+    (elegido === 'avp' && t.pacientes ? `<p class="nota">Flebitis: <b>${t.flebitis}</b> de ${t.pacientes} pacientes con AVP (${fmt(pct(t.flebitis, t.pacientes))}). No cuenta para el cumplimiento del paquete.</p>` : '') +
+    (noMedidas.length && t.pacientes ? `<p class="nota">Sin datos en este período: ${esc(noMedidas.join(', '))}.</p>` : '');
+}
+
+function pintarSectores(meses){
+  const p = PAQUETES.find(x => x.clave === elegido);
+  $('tituloSectores').textContent = `${p.nombre}: por sector`;
+  const filas = sectoresElegidos().map(s => ({ s, t: sumar(rondasFiltradas(meses, [s]), elegido) })).filter(f => f.t.pacientes);
+  const uni = elegido === 'hdm' ? 'Oportunidades' : 'Pacientes';
+  $('tablaSectores').innerHTML = filas.length
+    ? `<tr><th>Sector</th><th>${uni}</th><th>Cumplen</th><th>%</th></tr>` +
+      filas.map(f => { const v = pct(f.t.cumple, f.t.pacientes);
+        return `<tr><td>${esc(f.s)}</td><td>${f.t.pacientes}</td><td>${f.t.cumple}</td><td><b class="${clase(v)}">${fmt(v)}</b></td></tr>`; }).join('')
+    : '<tr><td>Sin datos en este período.</td></tr>';
+}
+
+function pintarAislamientos(rs){
+  const t = {}; let camas = 0, aislados = 0, conAislados = 0;
+  for(const r of rs){
+    camas += r.camas || 0;
+    for(const [k, n] of Object.entries(r.aislamientos || {})) t[k] = (t[k] || 0) + n;
+    if(r.aislados !== null && r.aislados !== undefined){ aislados += r.aislados; conAislados += r.camas || 0; }
+  }
+  $('aislamientos').innerHTML = AISL.map(([k, n]) => `<div><b>${t[k] || 0}</b><span>${n}</span></div>`).join('');
+  $('notaAisl').textContent = camas
+    ? `Sobre ${camas} pacientes relevados.` + (conAislados ? ` En las rondas cargadas en la app, ${aislados} de ${conAislados} pacientes (${fmt(pct(aislados, conAislados))}) tenían al menos un aislamiento; un paciente puede tener más de uno.` : '')
+    : '';
+}
+
+function pintarRondas(rs){
+  const lista = rs.slice().sort((a, b) => b.fecha.localeCompare(a.fecha) || a.servicio.localeCompare(b.servicio));
+  const td = (r, k) => { const p = (r.paquetes || {})[k]; return p && p.pacientes ? `${p.cumple}/${p.pacientes}` : '—'; };
+  $('tablaRondas').innerHTML = lista.length
+    ? '<tr><th>Fecha</th><th>Sector</th><th>Turno</th><th>Pacientes</th><th>AVM</th><th>AVC</th><th>AVP</th><th>SV</th><th>Origen</th></tr>' +
+      lista.slice(0, rondasVisibles).map(r => `<tr><td>${fechaLegible(r.fecha)}</td><td>${esc(r.servicio)}</td><td>${esc(r.turno || '—')}</td>` +
+        `<td>${r.camas}</td><td>${td(r, 'avm')}</td><td>${td(r, 'avc')}</td><td>${td(r, 'avp')}</td><td>${td(r, 'sv')}</td>` +
+        `<td>${r.origen === 'planilla' ? 'planilla' : 'app'}</td></tr>`).join('')
+    : '<tr><td>Sin rondas.</td></tr>';
+  ver('btnMasRondas', lista.length > rondasVisibles);
+}
+$('btnMasRondas').addEventListener('click', () => { rondasVisibles += 50; pintarRondas(rondasFiltradas()); });
+
+/* ================= Excel =================
+   Una hoja por sector con el mismo formato que la planilla de Drive (dos filas de encabezado, una fila por
+   ronda y el TOTAL de cada mes), más hojas de adherencia por medida, por sector y de lavado de manos.
+   Respeta el período y los sectores elegidos. */
+let excelJs = null;
+function cargarExcelJs(){
+  return excelJs || (excelJs = new Promise((ok, mal) => {
+    const sc = document.createElement('script');
+    sc.src = 'https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js';
+    sc.onload = () => ok(window.ExcelJS);
+    sc.onerror = () => { excelJs = null; mal(new Error('No se pudo cargar el generador de Excel.')); };
+    document.head.appendChild(sc);
+  }));
+}
+const AZUL = 'FF1F4E79', CELESTE = 'FFDDEBF7', GRIS = 'FFF2F2F2';
+const borde = { top:{style:'thin',color:{argb:'FFBFBFBF'}}, left:{style:'thin',color:{argb:'FFBFBFBF'}},
+                bottom:{style:'thin',color:{argb:'FFBFBFBF'}}, right:{style:'thin',color:{argb:'FFBFBFBF'}} };
+function estiloEncabezado(c, fuerte){
+  c.font = { bold:true, color:{ argb: fuerte ? 'FFFFFFFF' : 'FF1F1F1F' }, size:10 };
+  c.fill = { type:'pattern', pattern:'solid', fgColor:{ argb: fuerte ? AZUL : CELESTE } };
+  c.alignment = { horizontal:'center', vertical:'middle', wrapText:true };
+  c.border = borde;
+}
+
+function hojaSector(wb, sector, rondas, meses){
+  const ws = wb.addWorksheet(NOMBRE_HOJA[sector].slice(0, 31), { views:[{ state:'frozen', xSplit:2, ySplit:2 }] });
+  const paqs = PAQUETES.filter(p => p.clave !== 'hdm' && (p.clave !== 'avm' || ['UTI A','UTI B','UTI C','Emergencias'].includes(sector)));
+  // Columnas: [grupo, subtítulo, función que saca el valor de una ronda]
+  const cols = [['Fecha', '', r => r.fecha], ['Turno', '', r => r.turno || ''], ['CANTIDAD DE CAMAS', 'con paciente', r => r.camas]];
+  AISL.forEach(([k, n]) => cols.push(['Tipo de aislamiento', n.toUpperCase(), r => (r.aislamientos || {})[k] || 0]));
+  for(const p of paqs){
+    const q = r => (r.paquetes || {})[p.clave];
+    cols.push([`Presenta ${p.nombre}`, '', r => q(r) ? q(r).pacientes : 0]);
+    cols.push([`Cumple paquete de medidas de ${p.nombre}`, '', r => q(r) ? q(r).cumple : 0]);
+    itemsDe(p.clave).forEach(i => cols.push([`Medidas que NO SE CUMPLEN del paquete de ${p.nombre}`, i.texto,
+      r => q(r) && q(r).evaluados && (i.clave in q(r).evaluados) ? (q(r).fallas[i.clave] || 0) : null]));
+    if(p.clave === 'avp') cols.push(['Flebitis (AVP)', 'pacientes', r => q(r) ? (q(r).flebitis || 0) : 0]);
+  }
+  cols.push(['Lavado de manos', 'Oportunidades', r => Object.values(r.hdm || {}).reduce((a, v) => a + (v.si || 0) + (v.no || 0), 0)]);
+  cols.push(['Lavado de manos', 'Cumplió', r => Object.values(r.hdm || {}).reduce((a, v) => a + (v.si || 0), 0)]);
+  cols.push(['Origen', '', r => r.origen === 'planilla' ? 'planilla' : 'app']);
+
+  // Encabezado en dos filas, con los grupos combinados como en la planilla.
+  cols.forEach((c, i) => {
+    ws.getCell(1, i + 1).value = c[0]; ws.getCell(2, i + 1).value = c[1] || null;
+    estiloEncabezado(ws.getCell(1, i + 1), true); estiloEncabezado(ws.getCell(2, i + 1), false);
+  });
+  let i = 0;
+  while(i < cols.length){
+    let j = i; while(j + 1 < cols.length && cols[j + 1][0] === cols[i][0]) j++;
+    if(j > i) ws.mergeCells(1, i + 1, 1, j + 1);
+    else if(!cols[i][1]) ws.mergeCells(1, i + 1, 2, i + 1);
+    i = j + 1;
+  }
+  ws.getRow(1).height = 42; ws.getRow(2).height = 54;
+  ws.columns.forEach((c, k) => c.width = k === 0 ? 12 : k === 1 ? 10 : 13);
+
+  let fila = 3;
+  const idxCumple = paqs.map(p => [cols.findIndex(c => c[0] === `Presenta ${p.nombre}`), cols.findIndex(c => c[0] === `Cumple paquete de medidas de ${p.nombre}`)]);
+  for(const m of meses){
+    const rs = rondas.filter(r => r.fecha.slice(0, 7) === m).sort((a, b) => a.fecha.localeCompare(b.fecha));
+    if(!rs.length) continue;
+    const desde = fila;
+    for(const r of rs){
+      cols.forEach((c, k) => {
+        const cell = ws.getCell(fila, k + 1);
+        let v = c[2](r);
+        if(k === 0){ const [a, mm, d] = v.split('-').map(Number); v = new Date(Date.UTC(a, mm - 1, d)); cell.numFmt = 'dd/mm/yyyy'; }
+        cell.value = v; cell.border = borde; cell.alignment = { horizontal: k < 2 ? 'left' : 'center' };
+      });
+      fila++;
+    }
+    // TOTAL del mes (sumas) y % de cumplimiento de cada paquete.
+    ws.getCell(fila, 1).value = `TOTAL ${MESES[Number(m.slice(5)) - 1].toUpperCase()} ${m.slice(0, 4)}`;
+    for(let k = 2; k < cols.length - 1; k++){
+      const L = ws.getColumn(k + 1).letter;
+      ws.getCell(fila, k + 1).value = { formula: `SUM(${L}${desde}:${L}${fila - 1})` };
+    }
+    ws.getCell(fila + 1, 1).value = '% cumple paquete';
+    idxCumple.forEach(([p, c]) => {
+      const P = ws.getColumn(p + 1).letter, C = ws.getColumn(c + 1).letter;
+      ws.getCell(fila + 1, c + 1).value = { formula: `IF(${P}${fila}=0,"",${C}${fila}/${P}${fila})` };
+      ws.getCell(fila + 1, c + 1).numFmt = '0.0%';
+    });
+    for(const f of [fila, fila + 1]) ws.getRow(f).eachCell({ includeEmpty:true }, (cell, k) => {
+      if(k > cols.length) return;
+      cell.font = { bold:true }; cell.fill = { type:'pattern', pattern:'solid', fgColor:{ argb:GRIS } };
+      cell.border = borde; cell.alignment = { horizontal: k === 1 ? 'left' : 'center' };
+    });
+    fila += 2;
+  }
+  if(fila === 3) ws.getCell(3, 1).value = 'Sin rondas en el período elegido.';
+}
+
+function hojaAdherencia(wb, meses, rondas){
+  const ws = wb.addWorksheet('Adherencia por medida');
+  ws.getColumn(1).width = 52;
+  let f = 1;
+  ws.getCell(f, 1).value = 'Adherencia a los paquetes de medidas (%), ' +
+    (GRUPOS_SECTOR.find(g => g[0] === $('fSector').value) || GRUPOS_SECTOR[0])[1];
+  ws.getCell(f, 1).font = { bold:true, size:13 }; f += 2;
+  for(const p of PAQUETES.filter(x => x.clave !== 'hdm')){
+    const enc = ['Medida', ...meses.map(mesCorto), 'Período'];
+    enc.forEach((t, k) => { const c = ws.getCell(f, k + 1); c.value = k ? t : `${p.nombre} · ${p.largo}`; estiloEncabezado(c, true); });
+    f++;
+    const porMes = meses.map(m => sumar(rondas.filter(r => r.fecha.slice(0, 7) === m), p.clave));
+    const total = sumar(rondas, p.clave);
+    const linea = (txt, fn, negrita) => {
+      ws.getCell(f, 1).value = txt;
+      [...porMes, total].forEach((t, k) => {
+        const v = fn(t); const c = ws.getCell(f, k + 2);
+        c.value = v; c.numFmt = '0.0%'; c.alignment = { horizontal:'center' };
+      });
+      ws.getRow(f).eachCell({ includeEmpty:true }, (c, k) => { if(k <= enc.length){ c.border = borde; if(negrita) c.font = { bold:true }; } });
+      f++;
+    };
+    // Proporciones exactas (0 a 1): Excel las muestra como porcentaje.
+    linea('Paquete completo (todo o nada)', t => t.pacientes ? t.cumple / t.pacientes : null, true);
+    itemsDe(p.clave).forEach(i => linea(i.texto, t => t.evaluados[i.clave] ? (t.evaluados[i.clave] - (t.fallas[i.clave] || 0)) / t.evaluados[i.clave] : null));
+    ws.getCell(f, 1).value = 'Pacientes con el dispositivo';
+    [...porMes, total].forEach((t, k) => { const c = ws.getCell(f, k + 2); c.value = t.pacientes; c.alignment = { horizontal:'center' }; });
+    ws.getRow(f).font = { italic:true, color:{ argb:'FF595959' } };
+    f += 2;
+  }
+  for(let k = 2; k <= meses.length + 2; k++) ws.getColumn(k).width = 10;
+  return ws;
+}
+
+function hojaSectores(wb, meses, sectores){
+  const ws = wb.addWorksheet('Por sector');
+  const paqs = PAQUETES;
+  const enc = ['Sector', ...paqs.flatMap(p => [`${p.nombre} pacientes`, `${p.nombre} cumplen`, `${p.nombre} %`])];
+  enc.forEach((t, k) => { const c = ws.getCell(1, k + 1); c.value = t.replace('Lavado de manos pacientes', 'Lavado de manos oportunidades'); estiloEncabezado(c, true); });
+  ws.getColumn(1).width = 16;
+  [...sectores, 'Total'].forEach((s, i) => {
+    const rs = s === 'Total' ? rondasFiltradas(meses, sectores) : rondasFiltradas(meses, [s]);
+    const fila = [s];
+    paqs.forEach(p => { const t = sumar(rs, p.clave); fila.push(t.pacientes, t.cumple, t.pacientes ? t.cumple / t.pacientes : null); });
+    fila.forEach((v, k) => {
+      const c = ws.getCell(i + 2, k + 1); c.value = v; c.border = borde;
+      if(k && k % 3 === 0) c.numFmt = '0.0%';
+      if(s === 'Total') c.font = { bold:true };
+    });
+  });
+  for(let k = 2; k <= enc.length; k++) ws.getColumn(k).width = 11;
+}
+
+function hojaManos(wb, meses, rondas){
+  const ws = wb.addWorksheet('Lavado de manos');
+  ws.getColumn(1).width = 50;
+  const enc = ['Momento', ...meses.map(mesCorto), 'Período'];
+  enc.forEach((t, k) => { const c = ws.getCell(1, k + 1); c.value = t; estiloEncabezado(c, true); });
+  const porMes = meses.map(m => sumar(rondas.filter(r => r.fecha.slice(0, 7) === m), 'hdm'));
+  const total = sumar(rondas, 'hdm');
+  MOMENTOS.concat([['todos', 'Todos los momentos']]).forEach(([k, txt], i) => {
+    ws.getCell(i + 2, 1).value = txt;
+    [...porMes, total].forEach((t, j) => {
+      const m = k === 'todos' ? { si: t.cumple, no: t.pacientes - t.cumple } : (t.momentos[k] || { si:0, no:0 });
+      const n = m.si + m.no; const c = ws.getCell(i + 2, j + 2);
+      c.value = n ? m.si / n : null; c.numFmt = '0.0%'; c.border = borde; c.alignment = { horizontal:'center' };
+      if(k === 'todos') c.font = { bold:true };
+    });
+  });
+  ws.getCell(8, 1).value = 'Oportunidades observadas';
+  [...porMes, total].forEach((t, j) => ws.getCell(8, j + 2).value = t.pacientes);
+  ws.getCell(10, 1).value = 'El lavado de manos se registra en las rondas cargadas en la app (la planilla no lo tenía).';
+  ws.getCell(10, 1).font = { italic:true, color:{ argb:'FF595959' } };
+}
+
+$('btnExcel').addEventListener('click', async () => {
+  const b = $('btnExcel'); b.disabled = true; b.textContent = 'Armando…';
+  try {
+    // Se vuelve a pedir todo, por si alguien cargó algo recién.
+    if(!(await traer(clave))) return;
+    const ExcelJS = await cargarExcelJs();
+    const wb = new ExcelJS.Workbook();
+    wb.creator = 'Monitoreo de Bundles/Indicadores · HBEE';
+    const meses = mesesDelPeriodo().filter(m => datos.rondas.some(r => r.fecha.startsWith(m)));
+    const sectores = sectoresElegidos();
+    const rs = rondasFiltradas(meses, sectores);
+    hojaAdherencia(wb, meses, rs);
+    hojaSectores(wb, meses, sectores);
+    hojaManos(wb, meses, rs);
+    sectores.forEach(s => hojaSector(wb, s, rondasFiltradas(meses, [s]), meses));
+    // La hoja de adherencia queda primera; las de sector, en el orden de la planilla.
+    const buf = await wb.xlsx.writeBuffer();
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([buf], { type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+    const per = $('fPeriodo').selectedOptions[0].textContent;
+    a.download = `Vigilancia de los paquetes de medidas - ${per}.xlsx`.replace(/[\/\\:*?"<>|]/g, '-');
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  } catch(e){
+    console.error(e); alert('No se pudo armar el Excel: ' + (e.message || e));
+  } finally { b.disabled = false; b.textContent = 'Descargar Excel'; }
+});
+
+/* ---------- Arranque ---------- */
+(async () => {
+  if(clave && await traer(clave)) abrir();
+  else { ver('avisoClave', false); $('inClave').focus(); }
+  // Se refresca cada 2 minutos mientras está a la vista.
+  setInterval(async () => { if(!document.hidden && clave && datos && await traer(clave)){ armarFiltros(); pintar(); } }, 120000);
+})();
+</script>
+</body>
+</html>
