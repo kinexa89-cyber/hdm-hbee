@@ -306,6 +306,8 @@ svg.spark circle.medio{fill:var(--ambar)} svg.spark circle.bajo{fill:var(--rojo)
   border:1px solid var(--linea);background:var(--superficie);color:var(--azul-700);font:inherit;font-size:.85rem;font-weight:500;cursor:pointer}
 .volver h2{margin:0;font-size:1.25rem;font-weight:600;letter-spacing:-.01em;flex:1 1 220px}
 .volver h2 span{display:block;font-size:.75rem;font-weight:500;color:var(--tinta-suave);letter-spacing:.06em;text-transform:uppercase}
+.botonIc{display:block;text-align:center;padding:10px 12px;border-radius:9px;border:1px solid #24415A;
+  background:var(--azul-050);color:var(--azul-700);font-weight:600;font-size:.85rem;text-decoration:none}
 </style>
 </head>
 <body>
@@ -332,6 +334,11 @@ svg.spark circle.medio{fill:var(--ambar)} svg.spark circle.bajo{fill:var(--rojo)
         <p>Un Excel con tres hojas: la planilla de UTI para Sala de Situación, todos los indicadores de la app mes a mes y la planilla de indicadores de Kinesiología.</p>
         <select id="anioExport" aria-label="Año de la planilla"></select>
         <button id="btnExportar">Descargar Excel</button>
+      </div>
+      <div class="exportar">
+        <div class="rotulo">Control de Infecciones</div>
+        <p>Paquetes de medidas de AVM, AVC, AVP, sonda vesical y lavado de manos. Acceso con clave.</p>
+        <a class="botonIc" href="infecciones.html">Bundles Control de Infecciones 🔒</a>
       </div>
     </aside>
     <div id="gruposInicio"></div>
@@ -918,7 +925,8 @@ async function cargarCatalogo(){
     db.from('hdm_bundles').select('*').eq('activo', true).order('orden'),
     db.from('hdm_grupos').select('*').eq('activo', true).order('orden')
   ]);
-  const sueltos = data || [];
+  // Control de Infecciones no sale acá: tiene su propio tablero, con clave (infecciones.html).
+  const sueltos = (data || []).filter(b => b.tipo !== 'infecciones');
 
   // El bundle entero se arma con sus indicadores, y va justo antes del primero de ellos.
   catalogo = [];
