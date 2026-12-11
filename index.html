@@ -291,6 +291,14 @@ ul.reinicios li span{color:var(--tinta-suave);white-space:nowrap}
 .icMedida.no em{background:var(--no);color:#fff;border-color:var(--no)}
 .icFlebitis{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border-top:1px dashed var(--linea);font-size:.86rem}
 .icFlebitis .icChips button{padding:6px 12px;font-size:.8rem}
+.icDato{padding:10px 12px;border-top:1px solid var(--linea)}
+.icDato > span{display:block;font-size:.8rem;color:var(--tinta-suave);margin-bottom:7px}
+.icDato > span b{color:var(--peligro-texto);font-weight:600}
+.icDato .icChips button{padding:7px 11px;font-size:.8rem}
+.icPaquete .icQuitarUno{display:block;width:100%;padding:10px 12px;border:0;border-top:1px dashed var(--linea);
+  background:transparent;color:var(--peligro-texto);font-size:.8rem;text-align:center}
+.icOtroAvc{display:block;width:100%;margin-top:10px;padding:11px;border:1px dashed var(--azul-500);border-radius:12px;
+  background:var(--azul-050);color:var(--azul-700);font-size:.86rem;font-weight:600}
 .icResumen{font-size:.8rem;color:var(--tinta-suave);margin:0 0 8px;text-align:center}
 .icResumen b{color:var(--tinta)}
 ul.cargas li .icBotones{display:flex;gap:6px}
@@ -2625,6 +2633,14 @@ const IC_PAQUETES = [
 const IC_AISLAMIENTOS = [
   ['contacto','Contacto'], ['expandido','Expandido'], ['respiratorio','Respiratorio'], ['gotas','Gotas'], ['neutropenia','Neutropenia']
 ];
+// AVC: cada catéter lleva localización y tipo (obligatorios). Puede haber más de uno por cama.
+const IC_LOCALIZACIONES = [
+  ['subclavia_d','Subclavia derecha'], ['subclavia_i','Subclavia izquierda'],
+  ['femoral_d','Femoral derecha'], ['femoral_i','Femoral izquierda'],
+  ['yugular_post_d','Yugular posterior derecha'], ['yugular_post_i','Yugular posterior izquierda'],
+  ['yugular_ant_d','Yugular anterior derecha'], ['yugular_ant_i','Yugular anterior izquierda']
+];
+const IC_TIPOS_CATETER = [['cook','Cook'], ['venoso_central','Venoso central'], ['tam','TAM']];
 const IC_SECTORES_AVM = ['UTI A', 'UTI B', 'UTI C', 'Emergencias'];
 const IC_SECTORES = ['UTI A', 'UTI B', 'UTI C', 'Emergencias', 'UCMM B', 'UCMM C'];
 let icItems = [];          // medidas activas, por paquete
@@ -2639,6 +2655,20 @@ const icNuevoId = () => (crypto.randomUUID ? crypto.randomUUID()
       const r = Math.random() * 16 | 0; return (c === 'x' ? r : (r & 3 | 8)).toString(16); }));
 const icMedidasDe = paq => icItems.filter(i => i.paquete === paq);
 const icPaquetesDe = servicio => IC_PAQUETES.filter(p => p.clave !== 'avm' || IC_SECTORES_AVM.includes(servicio));
+// Los AVC van en una lista (puede haber varios); un borrador viejo con uno solo se pasa a lista.
+function icNormalizarCama(c){
+  if(c && c.paquetes && c.paquetes.avc && !Array.isArray(c.paquetes.avc)) c.paquetes.avc = [c.paquetes.avc];
+  if(c && c.paquetes && Array.isArray(c.paquetes.avc)){
+    if(!c.paquetes.avc.length) delete c.paquetes.avc;
+    else c.paquetes.avc.forEach(a => { a.localizacion = a.localizacion || null; a.tipo = a.tipo || null; });
+  }
+  return c;
+}
+// Todos los dispositivos de una cama, uno por renglón: { k, i (solo AVC), d }.
+const icDispositivosDe = c => Object.entries(c.paquetes || {}).flatMap(([k, d]) =>
+  Array.isArray(d) ? d.map((x, i) => ({ k, i, d: x })) : [{ k, i: null, d }]);
+// AVC a los que les falta la localización o el tipo.
+const icAvcIncompletos = c => (Array.isArray((c.paquetes || {}).avc) ? c.paquetes.avc : []).filter(a => !a.localizacion || !a.tipo).length;
 const icTodasLasCamas = servicio => {
   const def = CAMAS[servicio];
   if(!def) return [];
@@ -2711,13 +2741,14 @@ function icMostrarRonda(){
   $('icGuardar').textContent = icRonda.corrige ? 'Guardar corrección' : 'Guardar ronda';
   $('icDescartar').textContent = icRonda.corrige ? 'Cancelar la corrección' : 'Descartar esta ronda';
   ocultarAviso('icAvisoGuardar');
+  Object.values(icRonda.camas || {}).forEach(icNormalizarCama);
   icPintarCamas(); icPintarResumen();
   window.scrollTo({ top:0 });
 }
 
 // Estado de una cama: ok (cumple todo), no (algo falla), sd (sin dispositivos).
 function icEstadoCama(c){
-  const ps = Object.values(c.paquetes || {});
+  const ps = icDispositivosDe(c).map(x => x.d);
   if(!ps.length) return 'sd';
   return ps.some(p => Object.values(p.items).some(v => v === false)) ? 'no' : 'ok';
 }
@@ -2728,7 +2759,8 @@ function icPintarCamas(){
   $('icGrillaCamas').innerHTML = lista.map(n => {
     const c = icRonda.camas[n];
     const est = c ? icEstadoCama(c) : '';
-    const siglas = c ? Object.keys(c.paquetes || {}).map(k => k.toUpperCase()).join(' ') : '';
+    const siglas = c ? Object.entries(c.paquetes || {})
+      .map(([k, d]) => k.toUpperCase() + (Array.isArray(d) && d.length > 1 ? '×' + d.length : '')).join(' ') : '';
     return `<button class="opcion ${est}${icCamaActual === n ? ' actual' : ''}" data-cama="${esc(n)}">${esc(n)}` +
            `${c ? `<small>${siglas || 'sin disp.'}</small>` : ''}</button>`;
   }).join('');
@@ -2759,22 +2791,39 @@ function icPintarCama(){
     IC_AISLAMIENTOS.map(([k, t]) => `<button data-aisl="${k}" class="${c.aislamientos.includes(k) ? 'on' : ''}">${t}</button>`).join('');
   $('icDispositivos').innerHTML = icPaquetesDe(icRonda.servicio).map(p =>
     `<button data-paq="${p.clave}" class="${c.paquetes[p.clave] ? 'on' : ''}" title="${p.largo}">${p.nombre}</button>`).join('');
-  $('icPaquetes').innerHTML = icPaquetesDe(icRonda.servicio).filter(p => c.paquetes[p.clave]).map(p => {
-    const dato = c.paquetes[p.clave];
-    const fallan = icMedidasDe(p.clave).filter(i => dato.items[i.clave] === false).length;
-    return `<div class="icPaquete"><h4>${p.nombre} · ${p.largo}` +
+  const tarjeta = (p, dato, i, total) => {
+    const fallan = icMedidasDe(p.clave).filter(it => dato.items[it.clave] === false).length;
+    const idx = i === null ? '' : ` data-i="${i}"`;
+    const chips = (lista, campo, titulo) => `<div class="icDato"><span>${titulo}${dato[campo] ? '' : ' <b>· falta</b>'}</span>` +
+      `<div class="icChips">${lista.map(([k, t]) =>
+        `<button data-campo="${campo}" data-valor="${k}"${idx} class="${dato[campo] === k ? 'on' : ''}">${t}</button>`).join('')}</div></div>`;
+    return `<div class="icPaquete"><h4>${p.nombre}${total > 1 ? ' ' + (i + 1) : ''} · ${p.largo}` +
       `<span class="${fallan ? 'no' : 'ok'}">${fallan ? (fallan === 1 ? '1 no se cumple' : fallan + ' no se cumplen') : 'Cumple todo'}</span></h4>` +
-      icMedidasDe(p.clave).map(i => {
-        const no = dato.items[i.clave] === false;
-        return `<button class="icMedida${no ? ' no' : ''}" data-paq="${p.clave}" data-item="${i.clave}">` +
-               `<span>${esc(i.texto)}</span><em>${no ? '✗ No cumple' : '✓ Cumple'}</em></button>`;
+      (p.clave === 'avc' ? chips(IC_LOCALIZACIONES, 'localizacion', 'Localización') + chips(IC_TIPOS_CATETER, 'tipo', 'Tipo de catéter') : '') +
+      icMedidasDe(p.clave).map(it => {
+        const no = dato.items[it.clave] === false;
+        return `<button class="icMedida${no ? ' no' : ''}" data-paq="${p.clave}"${idx} data-item="${it.clave}">` +
+               `<span>${esc(it.texto)}</span><em>${no ? '✗ No cumple' : '✓ Cumple'}</em></button>`;
       }).join('') +
       (p.clave === 'avp' ? `<div class="icFlebitis"><span>¿Tiene flebitis?</span><div class="icChips">` +
         `<button data-flebitis="no" class="${dato.flebitis ? '' : 'on'}">No</button>` +
         `<button data-flebitis="si" class="${dato.flebitis ? 'on' : ''}">Sí</button></div></div>` : '') +
+      (p.clave === 'avc' && total > 1 ? `<button class="icQuitarUno" data-quitar-avc="${i}">Quitar este AVC</button>` : '') +
       '</div>';
+  };
+  $('icPaquetes').innerHTML = icPaquetesDe(icRonda.servicio).filter(p => c.paquetes[p.clave]).map(p => {
+    const dato = c.paquetes[p.clave];
+    if(p.clave !== 'avc') return tarjeta(p, dato, null, 1);
+    return dato.map((a, i) => tarjeta(p, a, i, dato.length)).join('') +
+      '<button class="icOtroAvc" data-otro-avc="1">+ Agregar otro AVC en esta cama</button>';
   }).join('');
 }
+
+const icNuevoPaquete = k => {
+  const items = {};
+  icMedidasDe(k).forEach(i => items[i.clave] = true);
+  return k === 'avp' ? { items, flebitis:false } : k === 'avc' ? { items, localizacion:null, tipo:null } : { items };
+};
 
 $('icAislamientos').addEventListener('click', e => {
   const b = e.target.closest('button'); if(!b) return;
@@ -2790,14 +2839,13 @@ $('icDispositivos').addEventListener('click', e => {
   const c = icRonda.camas[icCamaActual];
   const k = b.dataset.paq;
   if(c.paquetes[k]){
-    const tocadas = Object.values(c.paquetes[k].items).some(v => v === false) || c.paquetes[k].flebitis;
-    if(tocadas && !confirm(`¿Sacar ${k.toUpperCase()}? Se pierden las medidas que marcaste como no cumplidas.`)) return;
+    const lista = Array.isArray(c.paquetes[k]) ? c.paquetes[k] : [c.paquetes[k]];
+    const tocadas = lista.some(p => Object.values(p.items).some(v => v === false) || p.flebitis || p.localizacion || p.tipo);
+    const cual = k === 'avc' && lista.length > 1 ? `los ${lista.length} AVC` : k.toUpperCase();
+    if(tocadas && !confirm(`¿Sacar ${cual}? Se pierde lo que marcaste.`)) return;
     delete c.paquetes[k];
   } else {
-    const items = {};
-    icMedidasDe(k).forEach(i => items[i.clave] = true);
-    c.paquetes[k] = { items };
-    if(k === 'avp') c.paquetes[k].flebitis = false;
+    c.paquetes[k] = k === 'avc' ? [icNuevoPaquete(k)] : icNuevoPaquete(k);
   }
   icPintarCama(); icGuardarBorrador();
 });
@@ -2806,8 +2854,32 @@ $('icPaquetes').addEventListener('click', e => {
   const c = icRonda.camas[icCamaActual];
   const m = e.target.closest('.icMedida');
   if(m){
-    const it = c.paquetes[m.dataset.paq].items;
+    const d = c.paquetes[m.dataset.paq];
+    const it = (Array.isArray(d) ? d[Number(m.dataset.i)] : d).items;
     it[m.dataset.item] = it[m.dataset.item] === false;   // cumple ↔ no cumple
+    icPintarCama(); icGuardarBorrador();
+    return;
+  }
+  // Localización y tipo de catéter de un AVC: una opción en cada uno.
+  const dato = e.target.closest('button[data-campo]');
+  if(dato){
+    const a = c.paquetes.avc[Number(dato.dataset.i)];
+    a[dato.dataset.campo] = dato.dataset.valor;
+    icPintarCama(); icGuardarBorrador();
+    return;
+  }
+  if(e.target.closest('button[data-otro-avc]')){
+    c.paquetes.avc.push(icNuevoPaquete('avc'));
+    icPintarCama(); icGuardarBorrador();
+    const tarjetas = $('icPaquetes').querySelectorAll('.icPaquete');
+    tarjetas.length && tarjetas[tarjetas.length - 1].scrollIntoView({ block:'start' });
+    return;
+  }
+  const q = e.target.closest('button[data-quitar-avc]');
+  if(q){
+    if(!confirm(`¿Quitar el AVC ${Number(q.dataset.quitarAvc) + 1} de esta cama?`)) return;
+    c.paquetes.avc.splice(Number(q.dataset.quitarAvc), 1);
+    if(!c.paquetes.avc.length) delete c.paquetes.avc;
     icPintarCama(); icGuardarBorrador();
     return;
   }
@@ -2824,7 +2896,12 @@ function icCerrarCama(){
   const b = $('icGrillaCamas').querySelector(`[data-cama="${CSS.escape(n || '')}"]`);
   if(b) b.scrollIntoView({ block:'center' });
 }
-$('icCamaListo').addEventListener('click', icCerrarCama);
+$('icCamaListo').addEventListener('click', () => {
+  const faltan = icAvcIncompletos(icRonda.camas[icCamaActual]);
+  if(faltan) return toast(faltan === 1 ? 'Falta marcar la localización y el tipo de catéter del AVC'
+                                       : `A ${faltan} AVC les falta la localización o el tipo de catéter`, true);
+  icCerrarCama();
+});
 $('icCamaQuitar').addEventListener('click', () => {
   if(!confirm(`¿Quitar la cama ${icCamaActual} de la ronda? (por ejemplo, si estaba vacía)`)) return;
   delete icRonda.camas[icCamaActual];
@@ -2835,9 +2912,9 @@ $('icObservacion').addEventListener('input', icGuardarBorrador);
 
 function icPintarResumen(){
   const camas = Object.values(icRonda.camas);
-  const disp = camas.reduce((a, c) => a + Object.keys(c.paquetes).length, 0);
-  const fallan = camas.reduce((a, c) => a + Object.values(c.paquetes)
-    .filter(p => Object.values(p.items).some(v => v === false)).length, 0);
+  const disp = camas.reduce((a, c) => a + icDispositivosDe(c).length, 0);
+  const fallan = camas.reduce((a, c) => a + icDispositivosDe(c)
+    .filter(x => Object.values(x.d.items).some(v => v === false)).length, 0);
   $('icResumen').innerHTML = `<b>${camas.length}</b> ${camas.length === 1 ? 'cama' : 'camas'} · ` +
     `<b>${disp}</b> ${disp === 1 ? 'dispositivo' : 'dispositivos'}${disp ? ` (${fallan} con algo sin cumplir)` : ''}`;
 }
@@ -2858,12 +2935,17 @@ $('icDescartar').addEventListener('click', () => {
 $('icGuardar').addEventListener('click', async () => {
   ocultarAviso('icAvisoGuardar');
   icRonda.observacion = $('icObservacion').value;
+  Object.values(icRonda.camas).forEach(icNormalizarCama);
   const camas = Object.entries(icRonda.camas).map(([cama, c]) => ({
     cama, aislamientos: c.aislamientos,
-    paquetes: Object.fromEntries(Object.entries(c.paquetes).map(([k, p]) => [k, k === 'avp'
-      ? { items: p.items, flebitis: !!p.flebitis } : { items: p.items }]))
+    paquetes: Object.fromEntries(Object.entries(c.paquetes).map(([k, p]) => [k,
+      k === 'avc' ? p.map(a => ({ items: a.items, localizacion: a.localizacion, tipo: a.tipo }))
+      : k === 'avp' ? { items: p.items, flebitis: !!p.flebitis } : { items: p.items }]))
   }));
   if(!camas.length) return mostrarAviso('icAvisoGuardar', 'La ronda está vacía: tocá al menos una cama con paciente.');
+  const incompleta = Object.entries(icRonda.camas).find(([, c]) => icAvcIncompletos(c));
+  if(incompleta) return mostrarAviso('icAvisoGuardar',
+    `Cama ${incompleta[0]}: falta marcar la localización o el tipo de catéter del AVC.`);
 
   const btn = $('icGuardar');
   btn.disabled = true; btn.textContent = 'Guardando…';
@@ -2914,12 +2996,16 @@ $('icListaRondas').addEventListener('click', async e => {
                 observacion: d.observacion || '', corrige: true, camas: {} };
     (d.camas || []).forEach(c => {
       const paquetes = {};
-      Object.entries(c.paquetes || {}).forEach(([k, p]) => {
+      Object.entries(c.paquetes || {}).forEach(([k, v]) => {
         // Solo las medidas que se relevan hoy: las dadas de baja (el cuff) no se arrastran,
         // y si se sumó una medida nueva después, entra como "Cumple" para poder guardar.
-        const items = {};
-        icMedidasDe(k).forEach(i => { items[i.clave] = i.clave in (p.items || {}) ? p.items[i.clave] : true; });
-        paquetes[k] = { items, ...(k === 'avp' ? { flebitis: !!p.flebitis } : {}) };
+        const armar = p => {
+          const items = {};
+          icMedidasDe(k).forEach(i => { items[i.clave] = i.clave in (p.items || {}) ? p.items[i.clave] : true; });
+          return { items, ...(k === 'avp' ? { flebitis: !!p.flebitis } : {}),
+                   ...(k === 'avc' ? { localizacion: p.localizacion || null, tipo: p.tipo || null } : {}) };
+        };
+        paquetes[k] = k === 'avc' ? (Array.isArray(v) ? v : [v]).map(armar) : armar(v);
       });
       icRonda.camas[c.cama] = { aislamientos: c.aislamientos || [], paquetes };
     });

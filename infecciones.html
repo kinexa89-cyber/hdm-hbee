@@ -159,6 +159,19 @@ td b{font-weight:600}
       </div>
     </div>
 
+    <div class="fila dos oculto" id="filaAvc">
+      <div class="panel">
+        <h2>AVC: por localización</h2>
+        <p class="sub">Catéteres en cada localización y cuántos cumplen el paquete entero.</p>
+        <div id="avcLocalizacion"></div>
+      </div>
+      <div class="panel">
+        <h2>AVC: por tipo de catéter</h2>
+        <p class="sub">Catéteres de cada tipo y cuántos cumplen el paquete entero.</p>
+        <div id="avcTipo"></div>
+      </div>
+    </div>
+
     <div class="fila dos">
       <div class="panel">
         <h2 id="tituloSectores">Por sector</h2>
@@ -209,6 +222,12 @@ const PAQUETES = [
   { clave:'avp', nombre:'AVP', largo:'Acceso venoso periférico' },
   { clave:'sv',  nombre:'SV',  largo:'Sonda vesical' }
 ];
+// AVC: localización y tipo de catéter (no cuentan para el cumplimiento; sirven para compararlo).
+const LOCALIZACIONES = [['subclavia_d','Subclavia derecha'], ['subclavia_i','Subclavia izquierda'],
+  ['femoral_d','Femoral derecha'], ['femoral_i','Femoral izquierda'],
+  ['yugular_post_d','Yugular posterior derecha'], ['yugular_post_i','Yugular posterior izquierda'],
+  ['yugular_ant_d','Yugular anterior derecha'], ['yugular_ant_i','Yugular anterior izquierda']];
+const TIPOS_CATETER = [['cook','Cook'], ['venoso_central','Venoso central'], ['tam','TAM']];
 const AISL = [['contacto','Contacto'], ['expandido','Expandido'], ['respiratorio','Respiratorio'], ['gotas','Gotas'], ['neutropenia','Neutropenia']];
 const SECTORES = ['UTI A','UTI B','UTI C','Emergencias','UCMM B','UCMM C'];
 const GRUPOS_SECTOR = [['', 'Todos los sectores', SECTORES], ['uti', 'UTI (A + B + C)', ['UTI A','UTI B','UTI C']],
@@ -299,10 +318,17 @@ function rondasFiltradas(meses = mesesDelPeriodo(), sectores = sectoresElegidos(
 /* ---------- Cuentas ---------- */
 // Suma un paquete en un conjunto de rondas.
 function sumar(rondas, paq){
-  const t = { pacientes:0, cumple:0, flebitis:0, fallas:{}, evaluados:{} };
+  const t = { pacientes:0, cumple:0, flebitis:0, fallas:{}, evaluados:{}, localizacion:{}, tipo:{} };
   for(const r of rondas){
     const p = (r.paquetes || {})[paq]; if(!p) continue;
     t.pacientes += p.pacientes || 0; t.cumple += p.cumple || 0; t.flebitis += p.flebitis || 0;
+    // AVC: por localización y por tipo. Lo de la planilla y lo cargado antes queda "sin dato".
+    for(const campo of ['localizacion', 'tipo']){
+      const reparto = paq === 'avc' && p[campo] ? p[campo] : paq === 'avc' ? { sin_dato: { n: p.pacientes || 0, cumple: p.cumple || 0 } } : {};
+      for(const [k, v] of Object.entries(reparto)){
+        const g = t[campo][k] = t[campo][k] || { n:0, cumple:0 }; g.n += v.n || 0; g.cumple += v.cumple || 0;
+      }
+    }
     for(const [k, n] of Object.entries(p.fallas || {})) t.fallas[k] = (t.fallas[k] || 0) + n;
     for(const [k, n] of Object.entries(p.evaluados || {})) t.evaluados[k] = (t.evaluados[k] || 0) + n;
   }
@@ -324,14 +350,14 @@ function pintar(){
   $('kpis').innerHTML = PAQUETES.map(p => {
     const t = sumar(rs, p.clave);
     const v = pct(t.cumple, t.pacientes), c = clase(v);
-    const det = `${t.cumple} de ${t.pacientes} pacientes`;
+    const det = `${t.cumple} de ${t.pacientes} ${p.clave === 'avc' ? 'catéteres' : 'pacientes'}`;
     return `<button class="kpi${elegido === p.clave ? ' activo' : ''}" data-paq="${p.clave}">
       <span class="nombre"><i class="${c}"></i>${p.nombre}</span>
       <strong class="${c}">${fmt(v)}</strong>
       <span class="estadoTxt ${c}">${ESTADO[c]}</span><small>${t.pacientes ? det : 'sin datos'}</small></button>`;
   }).join('');
 
-  pintarTendencia(); pintarMedidas(rs); pintarSectores(meses); pintarAislamientos(rs); pintarRondas(rs);
+  pintarTendencia(); pintarMedidas(rs); pintarAvc(rs); pintarSectores(meses); pintarAislamientos(rs); pintarRondas(rs);
   const hayPlanilla = datos.rondas.some(r => r.origen === 'planilla');
   $('notaHistorico').textContent = hayPlanilla
     ? 'Hasta noviembre de 2026 los datos vienen de la planilla de Drive, que se llenaba por conteo del sector: ahí el cumplimiento del paquete se calculó restando las medidas incumplidas, y las medidas nuevas del cartel (válvulas, sitio visible, prolongador bifurcado, meato) no estaban. Desde que se carga en la app, cada paciente se releva por separado.'
@@ -396,6 +422,22 @@ function pintarMedidas(rs){
     filas.map(f => filaMedida(f.txt, f.v, f.n)).join('') +
     (elegido === 'avp' && t.pacientes ? `<p class="nota">Flebitis: <b>${t.flebitis}</b> de ${t.pacientes} pacientes con AVP (${fmt(pct(t.flebitis, t.pacientes))}). No cuenta para el cumplimiento del paquete.</p>` : '') +
     (noMedidas.length && t.pacientes ? `<p class="nota">Sin datos en este período: ${esc(noMedidas.join(', '))}.</p>` : '');
+}
+
+function pintarAvc(rs){
+  ver('filaAvc', elegido === 'avc');
+  if(elegido !== 'avc') return;
+  const t = sumar(rs, 'avc');
+  const bloque = (lista, reparto) => {
+    const filas = lista.map(([k, txt]) => ({ txt, n: (reparto[k] || {}).n || 0, si: (reparto[k] || {}).cumple || 0 }))
+      .filter(f => f.n).sort((a, b) => b.n - a.n);
+    const sd = (reparto.sin_dato || {}).n || 0;
+    return (filas.map(f => filaMedida(`${f.txt} · ${f.n} ${f.n === 1 ? 'catéter' : 'catéteres'}`, pct(f.si, f.n), f.n)).join('') ||
+            '<p class="nota">Todavía no hay catéteres con este dato en el período.</p>') +
+      (sd ? `<p class="nota">${sd} ${sd === 1 ? 'catéter cargado' : 'catéteres cargados'} antes de que se pidiera este dato (o de la planilla): quedan sin dato.</p>` : '');
+  };
+  $('avcLocalizacion').innerHTML = bloque(LOCALIZACIONES, t.localizacion);
+  $('avcTipo').innerHTML = bloque(TIPOS_CATETER, t.tipo);
 }
 
 function pintarSectores(meses){
@@ -473,6 +515,12 @@ function hojaSector(wb, sector, rondas, meses){
     itemsDe(p.clave).forEach(i => cols.push([`Medidas que NO SE CUMPLEN del paquete de ${p.nombre}`, i.texto,
       r => q(r) && q(r).evaluados && (i.clave in q(r).evaluados) ? (q(r).fallas[i.clave] || 0) : null]));
     if(p.clave === 'avp') cols.push(['Flebitis (AVP)', 'pacientes', r => q(r) ? (q(r).flebitis || 0) : 0]);
+    if(p.clave === 'avc'){
+      LOCALIZACIONES.forEach(([k, n]) => cols.push(['Localización del AVC (catéteres)', n,
+        r => q(r) && q(r).localizacion ? ((q(r).localizacion[k] || {}).n || 0) : null]));
+      TIPOS_CATETER.forEach(([k, n]) => cols.push(['Tipo de catéter AVC (catéteres)', n,
+        r => q(r) && q(r).tipo ? ((q(r).tipo[k] || {}).n || 0) : null]));
+    }
   }
   cols.push(['Origen', '', r => r.origen === 'planilla' ? 'planilla' : 'app']);
 
@@ -553,7 +601,14 @@ function hojaAdherencia(wb, meses, rondas){
     // Proporciones exactas (0 a 1): Excel las muestra como porcentaje.
     linea('Paquete completo (todo o nada)', t => t.pacientes ? t.cumple / t.pacientes : null, true);
     itemsDe(p.clave).forEach(i => linea(i.texto, t => t.evaluados[i.clave] ? (t.evaluados[i.clave] - (t.fallas[i.clave] || 0)) / t.evaluados[i.clave] : null));
-    ws.getCell(f, 1).value = 'Pacientes con el dispositivo';
+    if(p.clave === 'avc'){
+      // Cumplimiento del paquete según localización y tipo de catéter (solo lo que tiene el dato).
+      [['localizacion', LOCALIZACIONES, 'Localización'], ['tipo', TIPOS_CATETER, 'Tipo']].forEach(([campo, lista, rot]) =>
+        lista.filter(([k]) => total[campo][k]).forEach(([k, n]) =>
+          linea(`Paquete completo · ${rot}: ${n} (n = ${total[campo][k].n})`,
+                t => t[campo][k] && t[campo][k].n ? t[campo][k].cumple / t[campo][k].n : null)));
+    }
+    ws.getCell(f, 1).value = p.clave === 'avc' ? 'Catéteres (AVC)' : 'Pacientes con el dispositivo';
     [...porMes, total].forEach((t, k) => { const c = ws.getCell(f, k + 2); c.value = t.pacientes; c.alignment = { horizontal:'center' }; });
     ws.getRow(f).font = { italic:true, color:{ argb:'FF595959' } };
     f += 2;
