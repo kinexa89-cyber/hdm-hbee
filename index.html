@@ -291,16 +291,6 @@ ul.reinicios li span{color:var(--tinta-suave);white-space:nowrap}
 .icMedida.no em{background:var(--no);color:#fff;border-color:var(--no)}
 .icFlebitis{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border-top:1px dashed var(--linea);font-size:.86rem}
 .icFlebitis .icChips button{padding:6px 12px;font-size:.8rem}
-.icMomento{display:flex;flex-direction:column;gap:8px;padding:11px 0;border-bottom:1px solid var(--linea)}
-.icMomento:last-child{border-bottom:0}
-.icMomento b{font-size:.86rem;font-weight:600}
-.icMomento b small{display:block;font-weight:400;color:var(--tinta-suave);font-size:.76rem}
-.icContadores{display:flex;gap:8px}
-.icContador{flex:1;display:flex;align-items:center;justify-content:space-between;gap:4px;border:1px solid var(--linea);border-radius:10px;padding:4px}
-.icContador span{font-size:.72rem;color:var(--tinta-suave);padding-left:6px}
-.icContador.si span{color:#7FD8B0} .icContador.no span{color:var(--peligro-texto)}
-.icContador output{min-width:22px;text-align:center;font-weight:600;font-variant-numeric:tabular-nums}
-.icContador button{width:36px;height:36px;border-radius:8px;border:1px solid var(--linea);background:var(--papel);color:var(--tinta);font-size:1.1rem;line-height:1}
 .icResumen{font-size:.8rem;color:var(--tinta-suave);margin:0 0 8px;text-align:center}
 .icResumen b{color:var(--tinta)}
 ul.cargas li .icBotones{display:flex;gap:6px}
@@ -556,12 +546,6 @@ ul.cargas li .corregir{border:1px solid var(--borde-azul);background:transparent
             </div>
             <div id="icPaquetes"></div>
             <button class="boton" id="icCamaListo" style="margin-top:16px">Listo, volver a las camas</button>
-          </div>
-
-          <div class="bloque" id="icBloqueHdm">
-            <h3>Lavado de manos</h3>
-            <p>Opcional. Por cada oportunidad que observes en el sector, sumá en <b>Sí</b> si se lavó las manos o en <b>No</b> si no lo hizo.</p>
-            <div id="icHdm"></div>
           </div>
 
           <div class="bloque" id="icBloqueObs">
@@ -2641,13 +2625,6 @@ const IC_PAQUETES = [
 const IC_AISLAMIENTOS = [
   ['contacto','Contacto'], ['expandido','Expandido'], ['respiratorio','Respiratorio'], ['gotas','Gotas'], ['neutropenia','Neutropenia']
 ];
-const IC_MOMENTOS = [
-  ['m1','Momento 1','Antes del contacto con el paciente'],
-  ['m2','Momento 2','Antes de una técnica aséptica'],
-  ['m3','Momento 3','Después de la exposición a fluidos corporales'],
-  ['m4','Momento 4','Después del contacto con el paciente'],
-  ['m5','Momento 5','Después del contacto con el entorno del paciente']
-];
 const IC_SECTORES_AVM = ['UTI A', 'UTI B', 'UTI C', 'Emergencias'];
 const IC_SECTORES = ['UTI A', 'UTI B', 'UTI C', 'Emergencias', 'UCMM B', 'UCMM C'];
 let icItems = [];          // medidas activas, por paquete
@@ -2719,7 +2696,7 @@ $('icComenzar').addEventListener('click', () => {
   if(!turno) return mostrarAviso('icAvisoInicio', 'Elegí el turno.');
   if(!servicio) return mostrarAviso('icAvisoInicio', 'Elegí el sector.');
   if(leerJSON(icClaveBorrador(), null) && !confirm('Tenés otra ronda sin guardar. Si empezás una nueva, aquella se descarta. ¿Seguir?')) return;
-  icRonda = { id: icNuevoId(), fecha, turno, servicio, camas:{}, hdm:{}, observacion:'', corrige:false };
+  icRonda = { id: icNuevoId(), fecha, turno, servicio, camas:{}, observacion:'', corrige:false };
   icGuardarBorrador();
   icMostrarRonda();
 });
@@ -2734,7 +2711,7 @@ function icMostrarRonda(){
   $('icGuardar').textContent = icRonda.corrige ? 'Guardar corrección' : 'Guardar ronda';
   $('icDescartar').textContent = icRonda.corrige ? 'Cancelar la corrección' : 'Descartar esta ronda';
   ocultarAviso('icAvisoGuardar');
-  icPintarCamas(); icPintarHdm(); icPintarResumen();
+  icPintarCamas(); icPintarResumen();
   window.scrollTo({ top:0 });
 }
 
@@ -2769,7 +2746,7 @@ function icAbrirCama(n){
   icPintarCama();
   icPintarCamas();
   ver('icCama', true);
-  ver('icBloqueCamas', false); ver('icBloqueHdm', false); ver('icBloqueObs', false); ver('icEnviar', false);
+  ver('icBloqueCamas', false); ver('icBloqueObs', false); ver('icEnviar', false);
   icGuardarBorrador();
   window.scrollTo({ top:0 });
 }
@@ -2840,7 +2817,7 @@ $('icPaquetes').addEventListener('click', e => {
 
 function icCerrarCama(){
   ver('icCama', false);
-  ver('icBloqueCamas', true); ver('icBloqueHdm', true); ver('icBloqueObs', true); ver('icEnviar', true);
+  ver('icBloqueCamas', true); ver('icBloqueObs', true); ver('icEnviar', true);
   const n = icCamaActual;
   icCamaActual = null;
   icPintarCamas(); icPintarResumen(); icGuardarBorrador();
@@ -2854,24 +2831,6 @@ $('icCamaQuitar').addEventListener('click', () => {
   icCerrarCama();
 });
 
-/* ---- Lavado de manos: contadores por momento ---- */
-function icPintarHdm(){
-  $('icHdm').innerHTML = IC_MOMENTOS.map(([k, t, d]) => {
-    const v = icRonda.hdm[k] || { si:0, no:0 };
-    return `<div class="icMomento"><b>${t}<small>${d}</small></b><div class="icContadores">` +
-      ['si', 'no'].map(r => `<div class="icContador ${r}"><span>${r === 'si' ? 'Sí' : 'No'}</span>` +
-        `<button data-m="${k}" data-r="${r}" data-d="-1" aria-label="restar">−</button>` +
-        `<output>${v[r] || 0}</output>` +
-        `<button data-m="${k}" data-r="${r}" data-d="1" aria-label="sumar">+</button></div>`).join('') +
-      '</div></div>';
-  }).join('');
-}
-$('icHdm').addEventListener('click', e => {
-  const b = e.target.closest('button[data-m]'); if(!b) return;
-  const v = icRonda.hdm[b.dataset.m] = icRonda.hdm[b.dataset.m] || { si:0, no:0 };
-  v[b.dataset.r] = Math.max(0, (v[b.dataset.r] || 0) + Number(b.dataset.d));
-  icPintarHdm(); icPintarResumen(); icGuardarBorrador();
-});
 $('icObservacion').addEventListener('input', icGuardarBorrador);
 
 function icPintarResumen(){
@@ -2879,10 +2838,8 @@ function icPintarResumen(){
   const disp = camas.reduce((a, c) => a + Object.keys(c.paquetes).length, 0);
   const fallan = camas.reduce((a, c) => a + Object.values(c.paquetes)
     .filter(p => Object.values(p.items).some(v => v === false)).length, 0);
-  const hdm = Object.values(icRonda.hdm).reduce((a, v) => a + (v.si || 0) + (v.no || 0), 0);
   $('icResumen').innerHTML = `<b>${camas.length}</b> ${camas.length === 1 ? 'cama' : 'camas'} · ` +
-    `<b>${disp}</b> ${disp === 1 ? 'dispositivo' : 'dispositivos'}${disp ? ` (${fallan} con algo sin cumplir)` : ''}` +
-    (hdm ? ` · <b>${hdm}</b> lavado${hdm === 1 ? '' : 's'} de manos` : '');
+    `<b>${disp}</b> ${disp === 1 ? 'dispositivo' : 'dispositivos'}${disp ? ` (${fallan} con algo sin cumplir)` : ''}`;
 }
 
 $('icCambiar').addEventListener('click', () => {
@@ -2906,8 +2863,7 @@ $('icGuardar').addEventListener('click', async () => {
     paquetes: Object.fromEntries(Object.entries(c.paquetes).map(([k, p]) => [k, k === 'avp'
       ? { items: p.items, flebitis: !!p.flebitis } : { items: p.items }]))
   }));
-  const hdm = Object.values(icRonda.hdm).reduce((a, v) => a + (v.si || 0) + (v.no || 0), 0);
-  if(!camas.length && !hdm) return mostrarAviso('icAvisoGuardar', 'La ronda está vacía: tocá al menos una cama con paciente o sumá un lavado de manos.');
+  if(!camas.length) return mostrarAviso('icAvisoGuardar', 'La ronda está vacía: tocá al menos una cama con paciente.');
 
   const btn = $('icGuardar');
   btn.disabled = true; btn.textContent = 'Guardando…';
@@ -2915,7 +2871,7 @@ $('icGuardar').addEventListener('click', async () => {
     fn: 'ic_guardar_ronda',
     etiqueta: `Ronda de ${icRonda.servicio} (${fechaLegible(icRonda.fecha)})`,
     args: { p_id: icRonda.id, p_fecha: icRonda.fecha, p_turno: icRonda.turno, p_servicio: icRonda.servicio,
-            p_camas: camas, p_hdm: icRonda.hdm, p_observacion: icRonda.observacion || null, p_corrige: !!icRonda.corrige }
+            p_camas: camas, p_observacion: icRonda.observacion || null, p_corrige: !!icRonda.corrige }
   };
   const res = await guardarSeguro(op);
   btn.disabled = false;
@@ -2954,14 +2910,15 @@ $('icListaRondas').addEventListener('click', async e => {
   if(b.classList.contains('corregir')){
     if(leerJSON(icClaveBorrador(), null) && !confirm('Tenés una ronda sin guardar. Si corregís esta, aquella se descarta. ¿Seguir?')) return;
     const d = r.detalle || {};
-    icRonda = { id: r.id, fecha: d.fecha, turno: d.turno, servicio: d.servicio, hdm: d.hdm || {},
+    icRonda = { id: r.id, fecha: d.fecha, turno: d.turno, servicio: d.servicio,
                 observacion: d.observacion || '', corrige: true, camas: {} };
     (d.camas || []).forEach(c => {
       const paquetes = {};
       Object.entries(c.paquetes || {}).forEach(([k, p]) => {
-        // Si se sumó una medida nueva después, entra como "Cumple" para poder guardar.
-        const items = { ...p.items };
-        icMedidasDe(k).forEach(i => { if(!(i.clave in items)) items[i.clave] = true; });
+        // Solo las medidas que se relevan hoy: las dadas de baja (el cuff) no se arrastran,
+        // y si se sumó una medida nueva después, entra como "Cumple" para poder guardar.
+        const items = {};
+        icMedidasDe(k).forEach(i => { items[i.clave] = i.clave in (p.items || {}) ? p.items[i.clave] : true; });
         paquetes[k] = { items, ...(k === 'avp' ? { flebitis: !!p.flebitis } : {}) };
       });
       icRonda.camas[c.cama] = { aislamientos: c.aislamientos || [], paquetes };

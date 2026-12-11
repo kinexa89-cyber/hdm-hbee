@@ -207,12 +207,8 @@ const PAQUETES = [
   { clave:'avm', nombre:'AVM', largo:'Asistencia ventilatoria mecánica' },
   { clave:'avc', nombre:'AVC', largo:'Acceso venoso central' },
   { clave:'avp', nombre:'AVP', largo:'Acceso venoso periférico' },
-  { clave:'sv',  nombre:'SV',  largo:'Sonda vesical' },
-  { clave:'hdm', nombre:'Lavado de manos', largo:'Lavado de manos (5 momentos)' }
+  { clave:'sv',  nombre:'SV',  largo:'Sonda vesical' }
 ];
-const MOMENTOS = [['m1','Momento 1 · antes del contacto con el paciente'], ['m2','Momento 2 · antes de una técnica aséptica'],
-  ['m3','Momento 3 · después de la exposición a fluidos'], ['m4','Momento 4 · después del contacto con el paciente'],
-  ['m5','Momento 5 · después del contacto con el entorno']];
 const AISL = [['contacto','Contacto'], ['expandido','Expandido'], ['respiratorio','Respiratorio'], ['gotas','Gotas'], ['neutropenia','Neutropenia']];
 const SECTORES = ['UTI A','UTI B','UTI C','Emergencias','UCMM B','UCMM C'];
 const GRUPOS_SECTOR = [['', 'Todos los sectores', SECTORES], ['uti', 'UTI (A + B + C)', ['UTI A','UTI B','UTI C']],
@@ -301,15 +297,8 @@ function rondasFiltradas(meses = mesesDelPeriodo(), sectores = sectoresElegidos(
 }
 
 /* ---------- Cuentas ---------- */
-// Suma un paquete (o el lavado de manos) en un conjunto de rondas.
+// Suma un paquete en un conjunto de rondas.
 function sumar(rondas, paq){
-  if(paq === 'hdm'){
-    const m = {}; let si = 0, no = 0;
-    for(const r of rondas) for(const [k, v] of Object.entries(r.hdm || {})){
-      m[k] = m[k] || { si:0, no:0 }; m[k].si += v.si || 0; m[k].no += v.no || 0; si += v.si || 0; no += v.no || 0;
-    }
-    return { pacientes: si + no, cumple: si, momentos: m };
-  }
   const t = { pacientes:0, cumple:0, flebitis:0, fallas:{}, evaluados:{} };
   for(const r of rondas){
     const p = (r.paquetes || {})[paq]; if(!p) continue;
@@ -319,7 +308,8 @@ function sumar(rondas, paq){
   }
   return t;
 }
-const itemsDe = paq => (datos.items || []).filter(i => i.paquete === paq);
+// Solo las medidas que se relevan: las dadas de baja (el cuff, que se mide en su propio indicador) no se muestran.
+const itemsDe = paq => (datos.items || []).filter(i => i.paquete === paq && i.activo !== false);
 
 /* ---------- Pintar ---------- */
 function pintar(){
@@ -334,8 +324,7 @@ function pintar(){
   $('kpis').innerHTML = PAQUETES.map(p => {
     const t = sumar(rs, p.clave);
     const v = pct(t.cumple, t.pacientes), c = clase(v);
-    const det = p.clave === 'hdm' ? `${t.cumple} de ${t.pacientes} oportunidades`
-      : `${t.cumple} de ${t.pacientes} pacientes`;
+    const det = `${t.cumple} de ${t.pacientes} pacientes`;
     return `<button class="kpi${elegido === p.clave ? ' activo' : ''}" data-paq="${p.clave}">
       <span class="nombre"><i class="${c}"></i>${p.nombre}</span>
       <strong class="${c}">${fmt(v)}</strong>
@@ -345,7 +334,7 @@ function pintar(){
   pintarTendencia(); pintarMedidas(rs); pintarSectores(meses); pintarAislamientos(rs); pintarRondas(rs);
   const hayPlanilla = datos.rondas.some(r => r.origen === 'planilla');
   $('notaHistorico').textContent = hayPlanilla
-    ? 'Hasta noviembre de 2026 los datos vienen de la planilla de Drive, que se llenaba por conteo del sector: ahí el cumplimiento del paquete se calculó restando las medidas incumplidas, y las medidas nuevas del cartel (cuff, válvulas, sitio visible, prolongador bifurcado, meato) y el lavado de manos no estaban. Desde que se carga en la app, cada paciente se releva por separado.'
+    ? 'Hasta noviembre de 2026 los datos vienen de la planilla de Drive, que se llenaba por conteo del sector: ahí el cumplimiento del paquete se calculó restando las medidas incumplidas, y las medidas nuevas del cartel (válvulas, sitio visible, prolongador bifurcado, meato) no estaban. Desde que se carga en la app, cada paciente se releva por separado.'
     : '';
 }
 $('kpis').addEventListener('click', e => {
@@ -361,7 +350,7 @@ function pintarTendencia(){
   const todos = [...new Set(datos.rondas.map(r => r.fecha.slice(0, 7)))].sort().filter(m => m <= fin).slice(-12);
   const serie = todos.map(m => { const t = sumar(rondasFiltradas([m]), elegido); return { mes:m, p:pct(t.cumple, t.pacientes), n:t.pacientes }; })
     .filter(s => s.p !== null);
-  $('subTend').textContent = `${elegido === 'hdm' ? 'Oportunidades en que hubo lavado' : 'Pacientes que cumplen el paquete entero'}, ` +
+  $('subTend').textContent = `Pacientes que cumplen el paquete entero, ` +
     `${(GRUPOS_SECTOR.find(g => g[0] === $('fSector').value) || GRUPOS_SECTOR[0])[1]}. Hasta 12 meses.`;
   const svg = $('tendencia');
   if(!serie.length){ svg.innerHTML = '<text x="350" y="110" text-anchor="middle">Sin datos</text>'; return; }
@@ -376,7 +365,7 @@ function pintarTendencia(){
          `<text x="${W - 8}" y="${y(80) - 5}" text-anchor="end">objetivo 80%</text>`;
   if(serie.length > 1) out += `<path class="linea" d="${serie.map((s, i) => `${i ? 'L' : 'M'}${x(i)},${y(s.p)}`).join(' ')}"></path>`;
   serie.forEach((s, i) => {
-    out += `<g><title>${mesLargo(s.mes)}: ${fmt(s.p)} (${s.n} ${elegido === 'hdm' ? 'oportunidades' : 'pacientes'})</title>` +
+    out += `<g><title>${mesLargo(s.mes)}: ${fmt(s.p)} (${s.n} pacientes)</title>` +
       `<circle cx="${x(i)}" cy="${y(s.p)}" r="14" fill="transparent"></circle>` +
       `<circle class="punto ${clase(s.p)}" cx="${x(i)}" cy="${y(s.p)}" r="5"></circle></g>`;
     // Con muchos meses, un valor sí y uno no (siempre el último).
@@ -396,20 +385,11 @@ function filaMedida(txt, v, n, extra){
 function pintarMedidas(rs){
   const p = PAQUETES.find(x => x.clave === elegido);
   const t = sumar(rs, elegido);
-  if(elegido === 'hdm'){
-    $('tituloMedidas').textContent = 'Lavado de manos por momento';
-    $('subMedidas').textContent = 'Oportunidades observadas en las rondas y en cuántas hubo lavado.';
-    $('medidas').innerHTML = MOMENTOS.map(([k, txt]) => {
-      const m = t.momentos[k] || { si:0, no:0 };
-      return filaMedida(txt, pct(m.si, m.si + m.no), m.si + m.no);
-    }).join('') || '<p class="nota">Sin datos.</p>';
-    return;
-  }
   $('tituloMedidas').textContent = `${p.nombre}: adherencia por medida`;
   $('subMedidas').textContent = 'Pacientes que cumplen cada medida, de la que menos se cumple a la que más.';
   const filas = itemsDe(elegido).map(i => {
     const n = t.evaluados[i.clave] || 0;
-    return { txt: i.texto + (i.activo ? '' : ' (ya no se releva)'), n, v: n ? pct(n - (t.fallas[i.clave] || 0), n) : null };
+    return { txt: i.texto, n, v: n ? pct(n - (t.fallas[i.clave] || 0), n) : null };
   }).filter(f => f.n).sort((a, b) => a.v - b.v);
   const noMedidas = itemsDe(elegido).filter(i => !t.evaluados[i.clave]).map(i => i.texto);
   $('medidas').innerHTML = filaMedida('Paquete completo (todo o nada)', pct(t.cumple, t.pacientes), t.pacientes, 'todo') +
@@ -422,7 +402,7 @@ function pintarSectores(meses){
   const p = PAQUETES.find(x => x.clave === elegido);
   $('tituloSectores').textContent = `${p.nombre}: por sector`;
   const filas = sectoresElegidos().map(s => ({ s, t: sumar(rondasFiltradas(meses, [s]), elegido) })).filter(f => f.t.pacientes);
-  const uni = elegido === 'hdm' ? 'Oportunidades' : 'Pacientes';
+  const uni = 'Pacientes';
   $('tablaSectores').innerHTML = filas.length
     ? `<tr><th>Sector</th><th>${uni}</th><th>Cumplen</th><th>%</th></tr>` +
       filas.map(f => { const v = pct(f.t.cumple, f.t.pacientes);
@@ -458,7 +438,7 @@ $('btnMasRondas').addEventListener('click', () => { rondasVisibles += 50; pintar
 
 /* ================= Excel =================
    Una hoja por sector con el mismo formato que la planilla de Drive (dos filas de encabezado, una fila por
-   ronda y el TOTAL de cada mes), más hojas de adherencia por medida, por sector y de lavado de manos.
+   ronda y el TOTAL de cada mes), más hojas de adherencia por medida, y por sector.
    Respeta el período y los sectores elegidos. */
 let excelJs = null;
 function cargarExcelJs(){
@@ -482,7 +462,7 @@ function estiloEncabezado(c, fuerte){
 
 function hojaSector(wb, sector, rondas, meses){
   const ws = wb.addWorksheet(NOMBRE_HOJA[sector].slice(0, 31), { views:[{ state:'frozen', xSplit:2, ySplit:2 }] });
-  const paqs = PAQUETES.filter(p => p.clave !== 'hdm' && (p.clave !== 'avm' || ['UTI A','UTI B','UTI C','Emergencias'].includes(sector)));
+  const paqs = PAQUETES.filter(p => (p.clave !== 'avm' || ['UTI A','UTI B','UTI C','Emergencias'].includes(sector)));
   // Columnas: [grupo, subtítulo, función que saca el valor de una ronda]
   const cols = [['Fecha', '', r => r.fecha], ['Turno', '', r => r.turno || ''], ['CANTIDAD DE CAMAS', 'con paciente', r => r.camas]];
   AISL.forEach(([k, n]) => cols.push(['Tipo de aislamiento', n.toUpperCase(), r => (r.aislamientos || {})[k] || 0]));
@@ -494,8 +474,6 @@ function hojaSector(wb, sector, rondas, meses){
       r => q(r) && q(r).evaluados && (i.clave in q(r).evaluados) ? (q(r).fallas[i.clave] || 0) : null]));
     if(p.clave === 'avp') cols.push(['Flebitis (AVP)', 'pacientes', r => q(r) ? (q(r).flebitis || 0) : 0]);
   }
-  cols.push(['Lavado de manos', 'Oportunidades', r => Object.values(r.hdm || {}).reduce((a, v) => a + (v.si || 0) + (v.no || 0), 0)]);
-  cols.push(['Lavado de manos', 'Cumplió', r => Object.values(r.hdm || {}).reduce((a, v) => a + (v.si || 0), 0)]);
   cols.push(['Origen', '', r => r.origen === 'planilla' ? 'planilla' : 'app']);
 
   // Encabezado en dos filas, con los grupos combinados como en la planilla.
@@ -557,7 +535,7 @@ function hojaAdherencia(wb, meses, rondas){
   ws.getCell(f, 1).value = 'Adherencia a los paquetes de medidas (%), ' +
     (GRUPOS_SECTOR.find(g => g[0] === $('fSector').value) || GRUPOS_SECTOR[0])[1];
   ws.getCell(f, 1).font = { bold:true, size:13 }; f += 2;
-  for(const p of PAQUETES.filter(x => x.clave !== 'hdm')){
+  for(const p of PAQUETES){
     const enc = ['Medida', ...meses.map(mesCorto), 'Período'];
     enc.forEach((t, k) => { const c = ws.getCell(f, k + 1); c.value = k ? t : `${p.nombre} · ${p.largo}`; estiloEncabezado(c, true); });
     f++;
@@ -588,7 +566,7 @@ function hojaSectores(wb, meses, sectores){
   const ws = wb.addWorksheet('Por sector');
   const paqs = PAQUETES;
   const enc = ['Sector', ...paqs.flatMap(p => [`${p.nombre} pacientes`, `${p.nombre} cumplen`, `${p.nombre} %`])];
-  enc.forEach((t, k) => { const c = ws.getCell(1, k + 1); c.value = t.replace('Lavado de manos pacientes', 'Lavado de manos oportunidades'); estiloEncabezado(c, true); });
+  enc.forEach((t, k) => { const c = ws.getCell(1, k + 1); c.value = t; estiloEncabezado(c, true); });
   ws.getColumn(1).width = 16;
   [...sectores, 'Total'].forEach((s, i) => {
     const rs = s === 'Total' ? rondasFiltradas(meses, sectores) : rondasFiltradas(meses, [s]);
@@ -601,28 +579,6 @@ function hojaSectores(wb, meses, sectores){
     });
   });
   for(let k = 2; k <= enc.length; k++) ws.getColumn(k).width = 11;
-}
-
-function hojaManos(wb, meses, rondas){
-  const ws = wb.addWorksheet('Lavado de manos');
-  ws.getColumn(1).width = 50;
-  const enc = ['Momento', ...meses.map(mesCorto), 'Período'];
-  enc.forEach((t, k) => { const c = ws.getCell(1, k + 1); c.value = t; estiloEncabezado(c, true); });
-  const porMes = meses.map(m => sumar(rondas.filter(r => r.fecha.slice(0, 7) === m), 'hdm'));
-  const total = sumar(rondas, 'hdm');
-  MOMENTOS.concat([['todos', 'Todos los momentos']]).forEach(([k, txt], i) => {
-    ws.getCell(i + 2, 1).value = txt;
-    [...porMes, total].forEach((t, j) => {
-      const m = k === 'todos' ? { si: t.cumple, no: t.pacientes - t.cumple } : (t.momentos[k] || { si:0, no:0 });
-      const n = m.si + m.no; const c = ws.getCell(i + 2, j + 2);
-      c.value = n ? m.si / n : null; c.numFmt = '0.0%'; c.border = borde; c.alignment = { horizontal:'center' };
-      if(k === 'todos') c.font = { bold:true };
-    });
-  });
-  ws.getCell(8, 1).value = 'Oportunidades observadas';
-  [...porMes, total].forEach((t, j) => ws.getCell(8, j + 2).value = t.pacientes);
-  ws.getCell(10, 1).value = 'El lavado de manos se registra en las rondas cargadas en la app (la planilla no lo tenía).';
-  ws.getCell(10, 1).font = { italic:true, color:{ argb:'FF595959' } };
 }
 
 $('btnExcel').addEventListener('click', async () => {
@@ -638,7 +594,6 @@ $('btnExcel').addEventListener('click', async () => {
     const rs = rondasFiltradas(meses, sectores);
     hojaAdherencia(wb, meses, rs);
     hojaSectores(wb, meses, sectores);
-    hojaManos(wb, meses, rs);
     sectores.forEach(s => hojaSector(wb, s, rondasFiltradas(meses, [s]), meses));
     // La hoja de adherencia queda primera; las de sector, en el orden de la planilla.
     const buf = await wb.xlsx.writeBuffer();
