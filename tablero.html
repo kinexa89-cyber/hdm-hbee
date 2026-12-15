@@ -331,7 +331,7 @@ svg.spark circle.medio{fill:var(--ambar)} svg.spark circle.bajo{fill:var(--rojo)
       <div class="estados" id="estados"></div>
       <div class="exportar">
         <div class="rotulo">Sala de Situación</div>
-        <p>Un Excel con tres hojas: la planilla de UTI para Sala de Situación, todos los indicadores de la app mes a mes y la planilla de indicadores de Kinesiología.</p>
+        <p>Un Excel con tres hojas: UTI (la planilla que pide Sala de Situación), todos los indicadores de la app mes a mes y la planilla de indicadores de Kinesiología.</p>
         <select id="anioExport" aria-label="Año de la planilla"></select>
         <button id="btnExportar">Descargar Excel</button>
       </div>
@@ -1484,10 +1484,17 @@ function calcularTasa(evs, dens, sectores){
   };
   const de = (p, secs) => evs.filter(e => e.periodo === p && secs.includes(e.servicio));
 
+  // Histórico de la planilla de UTI: un solo número para UTI A + B + C. En el mes que lo tiene,
+  // reemplaza a las tres UTI; lo demás (Emergencias) suma si está cargado, pero no frena el mes.
+  const conHist = sectores.includes(SECTOR_UTI);
   const meses = periodos.map(p => {
-    const faltan = sectores.filter(sec => !dias.has(p + '|' + sec));
-    const d = faltan.length ? 0 : sectores.reduce((a, sec) => a + dias.get(p + '|' + sec), 0);
-    return Object.assign(sumar(vacio(), de(p, sectores), d), { periodo:p, ok:!faltan.length, faltan });
+    let secs = sectores.filter(sec => sec !== SECTOR_UTI), faltan;
+    if(conHist && dias.has(p + '|' + SECTOR_UTI)){
+      secs = secs.filter(sec => !UTI3.includes(sec) && dias.has(p + '|' + sec)).concat(SECTOR_UTI);
+      faltan = [];
+    } else faltan = secs.filter(sec => !dias.has(p + '|' + sec));
+    const d = faltan.length ? 0 : secs.reduce((a, sec) => a + dias.get(p + '|' + sec), 0);
+    return Object.assign(sumar(vacio(), de(p, secs), d), { periodo:p, ok:!faltan.length, faltan });
   });
 
   const total = vacio(), pendientes = { n:0, meses:[] };
@@ -2361,8 +2368,13 @@ const sectorActivo = () => SECTOR_FORZADO !== null ? SECTOR_FORZADO : $('fServic
      'sub:UTI B1'     una parte de un sector, definida por sus camas
    Lo cargado por cama (observaciones, controles, eventos) se puede partir en subsectores;
    lo cargado por mes (conteos, días de las tasas) no tiene cama, así que usa el sector entero. */
+// "UTI (A + B + C)" es un sector más: lo que se carga con un solo número para toda la terapia
+// (ocupación, giro cama…) y el histórico 2026 de la planilla de UTI. Entra en "UTI (A + B + C)" y en
+// "Todos", nunca en una UTI suelta, y no aparece como opción propia en el filtro.
+const SECTOR_UTI = 'UTI (A + B + C)';
+const UTI3 = ['UTI A', 'UTI B', 'UTI C'];
 const GRUPOS_SECTOR = [
-  { clave:'UTI',  etiqueta:'UTI (A + B + C)',          miembros:['UTI A', 'UTI B', 'UTI C'] },
+  { clave:'UTI',  etiqueta:'UTI (A + B + C)',          miembros:[...UTI3, SECTOR_UTI] },
   { clave:'UCMM', etiqueta:'Cuidados mínimos (B + C)', miembros:['UCMM B', 'UCMM C'] }
 ];
 const SUBSECTORES = {
@@ -2399,8 +2411,10 @@ const serviciosElegidos = (sel = sectorElegido()) => sel ? sel.servicios : null;
 const enServicios = (servicio, sel = sectorElegido()) => !sel || sel.servicios.includes(servicio);
 // Los sectores de una tasa o de un conteo: los elegidos que el indicador mide, o todos los suyos.
 function sectoresDeTasa(propios, sel = sectorElegido()){
-  if(!sel) return propios;
-  return sel.servicios.filter(x => !propios.length || propios.includes(x));
+  const s = !sel ? [...propios] : sel.servicios.filter(x => !propios.length || propios.includes(x) || x === SECTOR_UTI);
+  // Con las tres UTI elegidas también cuenta lo cargado para la UTI entera (histórico de la planilla).
+  if(UTI3.every(x => s.includes(x)) && !s.includes(SECTOR_UTI)) s.push(SECTOR_UTI);
+  return s;
 }
 const comparando = () => $('fComparar').checked;
 function conRango(r, fn){ const a = RANGO_FORZADO; RANGO_FORZADO = r; try { return fn(); } finally { RANGO_FORZADO = a; } }
@@ -2601,9 +2615,9 @@ async function llenarFiltros(){
   const ind = n => ' '.repeat(n * 4);
   const opts = [], puestos = new Set();
   for(const v of servicios){
-    if(puestos.has(v)) continue;
+    if(puestos.has(v) || v === SECTOR_UTI) continue;   // ya está como grupo
     const g = GRUPOS_SECTOR.find(x => x.miembros.includes(v));
-    const miembros = g ? g.miembros.filter(m => servicios.includes(m)) : [];
+    const miembros = g ? g.miembros.filter(m => servicios.includes(m) && m !== SECTOR_UTI) : [];
     if(g && miembros.length > 1){
       opts.push(`<option value="g:${g.clave}">${g.etiqueta}</option>`);
       for(const m of miembros){
@@ -3193,7 +3207,7 @@ const FILAS_SALA = [
   { n:5,  re:/mortalidad.*(tec|encefalo|craneal)/ },
   { n:6,  re:/dauci|debilidad/ },
   { n:7,  re:/\bacv\b|cerebro ?vascular|presion arterial/ },
-  { n:8,  re:/bacteriem|\bcvc\b|cateter/ },
+  { n:8,  re:/bacteriem|\bcvc\b|cateter/, tipo:'tasa' },   // no "Días de CVC", que es su denominador
   { n:9,  re:/navm|neumonia/, tipo:'tasa' },
   { n:10, re:/sepsis|antibiot/ },
   { n:11, re:/hemocult/ },
@@ -3206,10 +3220,12 @@ const FILAS_SALA = [
   { n:18, re:/consentimiento/ },
   { n:19, re:/registros? de enfermeria/ },
   { n:20, smr:true, como:'saps' },     // promedio del puntaje SAPS II del mes
-  { n:23, smr:true, como:'real' },     // mortalidad real: fallecidos / egresos
+  { n:23, re:/mortalidad real/ },      // fallecidos / egresos de la UTI
   { n:21, re:/investigac/ },
   { n:22, re:/retraso|demora.*alta/ },
-  { n:25, re:/ocupac/ }
+  { n:25, re:/ocupac/ },
+  { n:26, re:/giro/ },
+  { n:27, re:/sin criterio/ }
 ];
 const MESES_SALA = ['ENE','FEB','MAR','ABR','MAY','JUN','JUL','AGO','SEP','OCT','NOV','DIC'];
 
@@ -3231,6 +3247,7 @@ function celdasSala(f, b, r){
   if(f.como === 'saps') return r.saps === null || r.saps === undefined ? null : { formula:'SAPSII', total:red(r.saps, 1) };
   if(f.como === 'real') return r.fDen ? { formula:`${r.fNum}/${r.fDen}*100`, total:red(r.obs) } : null;
   if(b.tipo === 'tasa') return { formula:`${r.fNum}/${r.fDen}*${r.porCada || 1000}`, total:red(r.num) };
+  if(b.calculo === 'razon') return { formula:`${r.fNum}/${r.fDen}`, total:red(r.num) };   // giro cama: egresos / camas
   if(r.fDen !== undefined) return { formula:`${r.fNum}/${r.fDen}*100`, total:red(r.num) };
   return { formula:'', total:red(r.num) };   // conteo (proyectos de investigación, por ejemplo)
 }
@@ -3548,7 +3565,7 @@ async function exportarSala(){
       if(algo) llenos.push(f.n);
     }
 
-    ws.name = 'Sala de Situación';
+    ws.name = 'UTI';
     await hojaTodos(wb, anio, ultimo);
     const kine = await hojaKinesio(wb, ExcelJS, anio, ultimo);
 
@@ -3558,7 +3575,7 @@ async function exportarSala(){
     a.download = `Indicadores ${anio} - HBEE.xlsx`;
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-    btn.textContent = `Listo: ${catalogo.length} indicadores (${llenos.length} en Sala de Situación, ${kine.conDatos} de ${kine.filas} en Kinesio)`;
+    btn.textContent = `Listo: ${catalogo.length} indicadores (${llenos.length} en UTI, ${kine.conDatos} de ${kine.filas} en Kinesio)`;
   } catch(e){
     console.error(e);
     btn.textContent = 'No se pudo armar: ' + e.message;
