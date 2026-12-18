@@ -528,6 +528,25 @@ ul.cargas li .corregir{border:1px solid var(--borde-azul);background:transparent
             </div>
             <button id="icCambiar">Cambiar</button>
           </div>
+          <!-- Cambiar fecha o turno de la ronda en curso (también al corregir una ya guardada) -->
+          <div class="bloque oculto" id="icEditarCtx">
+            <h3>Cambiar fecha o turno</h3>
+            <p>Lo marcado en las camas se conserva. El sector no se cambia: si te equivocaste de sector, descartá la ronda y empezá otra.</p>
+            <div class="campo">
+              <label for="icEdFecha">Fecha</label>
+              <input id="icEdFecha" type="date">
+            </div>
+            <div class="campo">
+              <label for="icEdTurno">Turno</label>
+              <select id="icEdTurno">
+                <option>06 a 12</option><option>12 a 18</option><option>18 a 00</option><option>00 a 06</option>
+              </select>
+            </div>
+            <p class="aviso oculto" id="icAvisoEdCtx"></p>
+            <button class="boton" id="icEdAplicar">Aplicar</button>
+            <button class="boton secundario" id="icEdCancelar" style="margin-top:4px">Cancelar</button>
+            <button class="boton secundario" id="icEdSalir" style="margin-top:4px">Salir y dejarla guardada en el teléfono</button>
+          </div>
           <p class="icCorrigiendo oculto" id="icCorrigiendo">Estás corrigiendo una ronda ya guardada. Al guardar, reemplaza a la anterior.</p>
 
           <div class="bloque" id="icBloqueCamas">
@@ -2732,7 +2751,7 @@ $('icComenzar').addEventListener('click', () => {
 });
 
 function icMostrarRonda(){
-  ver('icInicio', false); ver('icRonda', true); ver('icCama', false);
+  ver('icInicio', false); ver('icRonda', true); ver('icCama', false); ver('icEditarCtx', false);
   icCamaActual = null;
   $('icCtxSector').textContent = icRonda.servicio;
   $('icCtxDetalle').textContent = `${fechaLegible(icRonda.fecha)} · turno ${icRonda.turno}`;
@@ -2919,7 +2938,32 @@ function icPintarResumen(){
     `<b>${disp}</b> ${disp === 1 ? 'dispositivo' : 'dispositivos'}${disp ? ` (${fallan} con algo sin cumplir)` : ''}`;
 }
 
+// "Cambiar" abre la edición de fecha y turno de esta misma ronda. Antes volvía a
+// "Empezar una ronda", y al cambiar la fecha ahí se armaba una ronda nueva: así
+// quedaban dos rondas (la mal fechada y la nueva) en vez de corregir la fecha.
 $('icCambiar').addEventListener('click', () => {
+  ocultarAviso('icAvisoEdCtx');
+  $('icEdFecha').max = hoyISO();
+  $('icEdFecha').value = icRonda.fecha || '';
+  $('icEdTurno').value = icRonda.turno || '06 a 12';
+  ver('icEditarCtx', true);
+  $('icEditarCtx').scrollIntoView({ behavior:'smooth', block:'start' });
+});
+$('icEdCancelar').addEventListener('click', () => ver('icEditarCtx', false));
+$('icEdAplicar').addEventListener('click', () => {
+  ocultarAviso('icAvisoEdCtx');
+  const fecha = $('icEdFecha').value, turno = $('icEdTurno').value;
+  if(!fecha) return mostrarAviso('icAvisoEdCtx', 'Elegí la fecha.');
+  if(fecha > hoyISO()) return mostrarAviso('icAvisoEdCtx', 'Esa fecha todavía no llegó.');
+  if(!turno) return mostrarAviso('icAvisoEdCtx', 'Elegí el turno.');
+  icRonda.fecha = fecha; icRonda.turno = turno;
+  icGuardarBorrador();
+  ver('icEditarCtx', false);
+  $('icCtxDetalle').textContent = `${fechaLegible(icRonda.fecha)} · turno ${icRonda.turno}`;
+  toast(icRonda.corrige ? 'Listo. Tocá "Guardar corrección" para que quede.' : 'Fecha y turno actualizados');
+});
+$('icEdSalir').addEventListener('click', () => {
+  ver('icEditarCtx', false);
   // Se vuelve al inicio con la ronda guardada como borrador: se puede seguir o descartar.
   icGuardarBorrador();
   icRonda = null;
