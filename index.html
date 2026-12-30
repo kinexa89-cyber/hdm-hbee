@@ -302,6 +302,26 @@ ul.reinicios li span{color:var(--tinta-suave);white-space:nowrap}
 .icResumen{font-size:.8rem;color:var(--tinta-suave);margin:0 0 8px;text-align:center}
 .icResumen b{color:var(--tinta)}
 ul.cargas li .icBotones{display:flex;gap:6px}
+/* Enfermería: valoración al inicio del turno */
+.enfSec{border:1px solid var(--linea);border-radius:14px;background:var(--superficie);margin-bottom:14px;overflow:hidden;scroll-margin-top:70px}
+.enfSec > h3{margin:0;padding:12px 14px;font-size:.98rem;font-weight:600;background:var(--azul-050);display:flex;justify-content:space-between;align-items:center;gap:8px}
+.enfSec > h3 span{font-size:.75rem;font-weight:600;color:var(--tinta-suave)}
+.enfSec > h3 span.ok{color:#7FD8B0}
+.enfCampo{padding:12px 14px;border-top:1px solid var(--linea);scroll-margin-top:80px}
+.enfCampo > div:first-child{font-size:.88rem;margin-bottom:8px}
+.enfCampo.marcar{background:rgba(194,80,47,.14)}
+.enfCampo .icChips button{padding:9px 13px;min-width:42px}
+.enfCampo .icChips button.malo{background:var(--no);border-color:var(--no)}
+.enfCampo small{display:block;margin-top:8px;font-size:.78rem;color:var(--tinta-suave)}
+.enfItem{border-top:1px solid var(--linea);background:rgba(74,154,211,.05)}
+.enfItem > h4{margin:0;padding:11px 14px 0;font-size:.88rem;display:flex;justify-content:space-between;align-items:center}
+.enfItem .enfCampo{border-top:0;padding-bottom:4px}
+.enfItem .enfCampo:last-child{padding-bottom:14px}
+.enfItem button.quitar{border:1px solid var(--peligro-borde);background:transparent;color:var(--peligro-texto);border-radius:8px;padding:5px 10px;font-size:.76rem}
+.enfOtro{display:block;width:calc(100% - 28px);margin:12px 14px 14px;padding:11px;border:1px dashed var(--azul-500);border-radius:12px;background:transparent;color:var(--azul-700);font-size:.86rem}
+.enfConf{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;border-top:1px solid var(--linea);background:rgba(227,168,61,.12);font-size:.82rem}
+.enfConf button{flex:0 0 auto;border:0;border-radius:8px;background:var(--boton);color:#fff;font-weight:600;font-size:.82rem;padding:9px 13px}
+.enfFaltan{display:block;width:100%;border:0;background:transparent;padding:0}
 ul.cargas li .corregir{border:1px solid var(--borde-azul);background:transparent;color:var(--azul-700);border-radius:8px;padding:5px 10px;font-size:.75rem}
 
 #toast{position:fixed;left:50%;bottom:88px;transform:translateX(-50%) translateY(12px);
@@ -482,6 +502,68 @@ ul.cargas li .corregir{border:1px solid var(--borde-azul);background:transparent
           <label class="todos oculto"><input type="checkbox" class="verTodos"> Ver las de todos (administrador)</label>
           <ul class="cargas" id="listaActividades"></ul>
           <p class="vacio oculto" id="sinActividades">Todavía no cargaste ninguna clase.</p>
+        </div>
+      </div>
+
+      <!-- ---------- Enfermería: valoración al inicio del turno, cama por cama ---------- -->
+      <div id="pasoEnfermeria" class="oculto">
+        <div id="enfInicio">
+          <div class="bloque">
+            <h3>Valoración al inicio del turno</h3>
+            <p>Elegí tu turno y tu UTI. Después cargás solo las camas que tenés a cargo.</p>
+            <div class="campo">
+              <label for="enfFecha">Fecha</label>
+              <input id="enfFecha" type="date">
+            </div>
+            <div class="campo">
+              <label for="enfTurno">Turno</label>
+              <select id="enfTurno"></select>
+            </div>
+            <div class="campo">
+              <label for="enfSector">Sector</label>
+              <select id="enfSector"></select>
+            </div>
+            <p class="aviso oculto" id="enfAvisoInicio"></p>
+            <button class="boton" id="enfVerCamas">Ver las camas</button>
+            <p style="margin-top:12px">Para corregir algo ya cargado, elegí la fecha y el turno de ese día y tocá la cama.</p>
+          </div>
+        </div>
+
+        <div id="enfSectorVista" class="oculto">
+          <div class="contexto">
+            <div class="datos"><b id="enfCtxSector">—</b><em id="enfCtxDetalle">—</em></div>
+            <button id="enfCambiar">Cambiar</button>
+          </div>
+          <div class="bloque">
+            <h3>Camas</h3>
+            <p>Tocá cada una de tus camas. Si no tiene paciente, marcala como vacía.</p>
+            <div class="icLeyenda"><span><i class="ok"></i>Cargada</span><span><i class="sd"></i>A medio cargar</span><span><i style="background:var(--linea)"></i>Sin cargar</span></div>
+            <div class="grilla camas icCamas" id="enfGrilla"></div>
+            <p class="vacio oculto" id="enfSinDatos" style="margin-top:12px"></p>
+          </div>
+        </div>
+
+        <div id="enfCamaVista" class="oculto">
+          <div class="contexto">
+            <div class="datos"><b>Cama <span id="enfCamaNum">—</span></b><em id="enfCamaDetalle">—</em></div>
+            <button id="enfVolver">← Camas</button>
+          </div>
+          <p class="icCorrigiendo oculto" id="enfCorrigiendo">Estás corrigiendo una valoración ya guardada. Al guardar, reemplaza a la anterior.</p>
+          <button class="boton secundario" id="enfVacia" style="margin-bottom:16px">La cama está vacía</button>
+          <div id="enfPrevia" class="icBorrador oculto"></div>
+          <div id="enfSecciones"></div>
+          <div class="bloque">
+            <h3>Observación</h3>
+            <p>Opcional. No escribas nombres ni datos que identifiquen a pacientes o personal.</p>
+            <textarea id="enfObs" maxlength="1000" placeholder="Algo que quieras dejar anotado"></textarea>
+          </div>
+          <div class="enviar">
+            <button class="icResumen enfFaltan" id="enfFaltan"></button>
+            <button class="boton" id="enfGuardar">Guardar cama</button>
+            <div id="enfAvisoGuardar" class="aviso oculto"></div>
+          </div>
+          <button class="boton secundario" id="enfDescartar" style="margin-top:4px">Descartar lo marcado</button>
+          <button class="boton secundario oculto" id="enfBorrar" style="margin-top:8px;color:var(--peligro-texto)">Borrar esta valoración</button>
         </div>
       </div>
 
@@ -803,6 +885,22 @@ ul.cargas li .corregir{border:1px solid var(--borde-azul);background:transparent
         <button class="boton" id="icBtnClave">Guardar clave</button>
       </div>
 
+      <div class="bloque oculto" id="enfAjustes">
+        <h3>Tablero de Enfermería</h3>
+        <p>Los resultados de la valoración de enfermería no salen en el tablero público: se ven tocando «Valoración de enfermería» en el tablero y escribiendo esta clave.</p>
+        <p id="enfEstadoClave" style="font-size:.82rem;color:var(--tinta-suave)"></p>
+        <div class="campo">
+          <label for="enfClave1">Clave nueva (al menos 8 caracteres)</label>
+          <input id="enfClave1" type="password" autocomplete="new-password">
+        </div>
+        <div class="campo">
+          <label for="enfClave2">Repetila</label>
+          <input id="enfClave2" type="password" autocomplete="new-password">
+        </div>
+        <p class="aviso oculto" id="enfAvisoClave"></p>
+        <button class="boton" id="enfBtnClave">Guardar clave</button>
+      </div>
+
       <div class="bloque peligro">
         <h3>Empezar de cero</h3>
         <p>Borra lo cargado de un indicador, de todos los observadores y de todos los sectores. Los demás indicadores, el padrón, los turnos, los sectores y los accesos quedan intactos. El borrado es definitivo: no hay copia ni forma de recuperarlo.</p>
@@ -840,6 +938,7 @@ ul.cargas li .corregir{border:1px solid var(--borde-azul);background:transparent
 <div id="toast"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="enfermeria-def.js"></script>
 <script>
 /* ================= Configuración ================= */
 const SUPABASE_URL  = 'https://zughpawzljguixbpfuks.supabase.co';
@@ -1146,6 +1245,7 @@ $('btnSalir').addEventListener('click', async () => {
   limpiarFormulario(); verTodas = false;
   ver('pasoMensual', false); ver('pasoActividad', false); ver('migas', false);
   icRonda = null; icCamaActual = null; ver('pasoInfecciones', false);
+  enfCtx = null; enfCama = null; enfB = null; ver('pasoEnfermeria', false);
   $('inClave').value = ''; $('inDni').value = '';
   ver('pasoCarga', false); ver('pasoContexto', true);
   irA('observar');
@@ -1206,6 +1306,12 @@ async function cargarBundles(){
     } catch(_){}
   }
 
+  // Enfermería: lo mismo.
+  if(!misBundles.some(b => b.clave === 'enfermeria') && !(ficha && ficha.es_admin)){
+    const { data: puede } = await leer('enf_puede', () => db.rpc('enf_puede_cargar'));
+    if(puede) misBundles.push({ clave:'enfermeria', nombre:'Valoración de enfermería al inicio del turno', tipo:'enfermeria', propio:false });
+  }
+
   if(!misBundles.length){
     ver('pasoBundle', true); ver('pasoContexto', false); ver('pasoCarga', false);
     $('listaBundles').innerHTML =
@@ -1233,17 +1339,20 @@ async function cargarBundles(){
 
 /* ---- Mis indicadores: una tarjeta por indicador, con lo cargado hoy ---- */
 const TIPO_CHIP = b => b.propio ? 'Observación' : ({ checklist:'Control', evento:'Por caso',
-  tasa:'Por evento', mensual:'Mensual', actividad:'Por clase', infecciones:'Ronda' })[b.tipo || 'checklist'] || '';
+  tasa:'Por evento', mensual:'Mensual', actividad:'Por clase', infecciones:'Ronda', enfermeria:'Por turno' })[b.tipo || 'checklist'] || '';
 const COMO = b => b.propio ? 'Una observación por persona, momentos 1 y 5'
   : b.calculo === 'porcentaje' ? 'Una vez por mes: cuántos cumplen sobre cuántos'
   : b.calculo === 'razon' ? 'Una vez por mes, un sector por vez'
   : ({ checklist:'Un control por cama en cada ronda', evento:'Un registro por cada paciente',
        tasa:'Solo cuando sucede', mensual:'Una vez por mes, un sector por vez',
        actividad:'Una carga por cada clase dictada',
-       infecciones:'Una ronda por sector, cama por cama' })[b.tipo || 'checklist'] || '';
+       infecciones:'Una ronda por sector, cama por cama',
+       enfermeria:'Al tomar la guardia, una por cada paciente' })[b.tipo || 'checklist'] || '';
 
 /* ---- Dibujitos de cada indicador: se eligen por el nombre, así un indicador nuevo ya sale con el suyo ---- */
 const ICONOS = {
+  // planilla con un corazón: valoración de enfermería
+  enfermeria: '<rect x="4.5" y="4" width="15" height="17.5" rx="2"/><path d="M9 4V2.5h6V4"/><path d="M12 13.6c-1.9-1.4-3.2-2.4-3.2-3.8a1.7 1.7 0 0 1 3.2-.8 1.7 1.7 0 0 1 3.2.8c0 1.4-1.3 2.4-3.2 3.8z"/><path d="M8.5 17.5h7"/>',
   // escudo con una cruz: Control de Infecciones
   escudo: '<path d="M12 2.8l7.5 3v5.6c0 4.6-3.2 8.4-7.5 9.9-4.3-1.5-7.5-5.3-7.5-9.9V5.8z"/><path d="M12 8.5v6.5M8.8 11.7h6.4"/>',
   // dos manos lavándose bajo una canilla
@@ -1330,6 +1439,7 @@ const ICONOS = {
 
 // Del más específico al más general: el primero que coincide gana.
 const ICONO_POR_NOMBRE = [
+  [/enfermeria/, 'enfermeria'],
   [/control de infecciones|infecciones/, 'escudo'],
   [/higiene de manos|lavado de manos|\bhdm\b/, 'manos'],
   [/bundle|paquete/, 'planilla'],
@@ -1369,11 +1479,12 @@ function iconoDe(b){
 }
 
 // Cada indicador cae en uno de tres grupos según cada cuánto se carga.
-const FRECUENCIA = b => b.tipo === 'infecciones' ? 'infecciones'
+const FRECUENCIA = b => b.tipo === 'infecciones' ? 'infecciones' : b.tipo === 'enfermeria' ? 'enfermeria'
   : b.propio || (b.tipo || 'checklist') === 'checklist' ? 'diario'
   : b.tipo === 'mensual' ? 'mensual' : 'evento';
 const FRECUENCIAS = [
   { clave:'diario',  nombre:'Diarios' },
+  { clave:'enfermeria', nombre:'Enfermería' },
   { clave:'infecciones', nombre:'Control de Infecciones' },
   { clave:'evento',  nombre:'Por evento' },
   { clave:'mensual', nombre:'Mensuales' }
@@ -1396,6 +1507,10 @@ async function hoyPorIndicador(){
     const { data } = await db.rpc('ic_resumen', { p_fecha: hoy });
     misBundles.filter(b => b.tipo === 'infecciones').forEach(b => n[b.clave] = (data && data.hoy) || 0);
   }
+  if(misBundles.some(b => b.tipo === 'enfermeria')){
+    const { data } = await db.rpc('enf_resumen');
+    n.enfermeria = (data && data.hoy) || 0;
+  }
   misBundles.filter(b => b.propio).forEach(b => n[b.clave] = (obs.data || []).length);
 
   // Mensuales: cuántos sectores del mes pasado faltan cargar.
@@ -1417,7 +1532,7 @@ async function mostrarMisIndicadores(){
   $('subtituloApp').textContent = TITULO_APP;
   ver('migas', false); ver('avisoKinexa', false);
   ver('pasoContexto', false); ver('pasoCarga', false); ver('pasoMensual', false); ver('pasoActividad', false);
-  ver('pasoInfecciones', false);
+  ver('pasoInfecciones', false); ver('pasoEnfermeria', false);
   ver('pasoBundle', true);
   window.scrollTo({ top:0 });
 
@@ -1440,7 +1555,7 @@ async function mostrarMisIndicadores(){
               : `<div class="tiHoy hecho"><i></i>${mes} completo</div>`;
           } else {
             const c = hoy.n[b.clave] || 0;
-            estado = c ? `<div class="tiHoy hecho"><i></i>${c} ${b.tipo === 'infecciones' ? (c === 1 ? 'ronda hoy' : 'rondas hoy') : 'hoy'}</div>`
+            estado = c ? `<div class="tiHoy hecho"><i></i>${c} ${b.tipo === 'infecciones' ? (c === 1 ? 'ronda hoy' : 'rondas hoy') : b.tipo === 'enfermeria' ? (c === 1 ? 'cama hoy' : 'camas hoy') : 'hoy'}</div>`
                        : '<div class="tiHoy"><i></i>Sin cargas</div>';
           }
         }
@@ -1509,8 +1624,9 @@ async function elegirBundle(clave){
   const tipo = bundle.tipo || 'checklist';
 
   // Control de Infecciones tiene su propia pantalla: ronda por sector, cama por cama.
-  ver('pasoInfecciones', false);
+  ver('pasoInfecciones', false); ver('pasoEnfermeria', false);
   if(tipo === 'infecciones') return icAbrir();
+  if(tipo === 'enfermeria') return enfAbrir();
 
   // Cada tipo enciende sus propios bloques.
   ver('bloqueEstamento', bundle.propio);
@@ -2478,6 +2594,7 @@ async function cargarAjustes(){
   await cargarTotales();
   await cargarAccesos();
   icPintarAjustes();
+  enfPintarAjustes();
 
   const { data, error } = await db.rpc('hdm_historial_reinicios');
   if(error) return;
@@ -2501,6 +2618,13 @@ async function cargarTotales(){
       const r = (data && data.rondas) || 0, h = (data && data.historico) || 0;
       filas.push(`<div class="resumen" style="margin:0 0 6px;padding:0;border:0">
         <b>${r}</b><span>${r === 1 ? 'ronda' : 'rondas'}${h ? ` (+ ${h} de la planilla)` : ''} · ${b.nombre}</span></div>`);
+      continue;
+    }
+    if(tipo === 'enfermeria'){
+      const { data } = await db.rpc('enf_resumen');
+      const n = (data && data.total) || 0;
+      filas.push(`<div class="resumen" style="margin:0 0 6px;padding:0;border:0">
+        <b>${n}</b><span>${n === 1 ? 'cama valorada' : 'camas valoradas'} · ${b.nombre}</span></div>`);
       continue;
     }
     const { count } = b.propio ? await contar('hdm_publico')
@@ -2527,7 +2651,7 @@ async function cargarCatalogo(){
     .select('clave,nombre,propio,orden,tipo').eq('activo', true).order('orden');
   catalogo = data || [];
   // Control de Infecciones no se reinicia desde acá: cada ronda se borra o corrige desde su pantalla.
-  $('inQueBorrar').innerHTML = catalogo.filter(b => b.tipo !== 'infecciones')
+  $('inQueBorrar').innerHTML = catalogo.filter(b => !['infecciones', 'enfermeria'].includes(b.tipo))
     .map(b => `<option value="${b.clave}">${b.nombre}</option>`).join('');
 }
 
@@ -3083,6 +3207,270 @@ $('icBtnClave').addEventListener('click', async () => {
   $('icClave1').value = ''; $('icClave2').value = '';
   toast('Clave del tablero guardada');
   icPintarAjustes();
+});
+
+/* ================= Enfermería: valoración al inicio del turno =================
+   Cada enfermero carga sus camas; cada cama se guarda por separado. Las preguntas y sus opciones
+   están en enfermeria-def.js. De la valoración anterior se traen solo los dispositivos, y hay que confirmarlos.
+   Lo cargado no sale en el tablero público: se ve en enfermeria.html con la clave. */
+let enfCtx = null;       // { fecha, turno, servicio }
+let enfEstado = { cargadas:[], previas:[] };
+let enfCama = null;      // la cama abierta
+let enfB = null;         // lo marcado en esa cama: { id, corrige, datos, conf:{seccion:true}, previa }
+let enfMostrarFalta = false;
+
+const enfClaveBorr = (c = enfCtx, n = enfCama) => `enf-borr:${usuarioId}:${c.fecha}:${c.turno}:${n}`;
+const enfNombreTurno = t => ENF.NOMBRE_TURNO[t] || t;
+const enfGuardarBorr = () => { try { localStorage.setItem(enfClaveBorr(), JSON.stringify(enfB)); } catch(_){} };
+const enfTirarBorr = () => localStorage.removeItem(enfClaveBorr());
+// Se toma la hora de dentro de 15 minutos: quien llega un rato antes ya ve el turno que empieza.
+function enfAhora(){
+  const d = new Date(Date.now() + 15 * 60000);
+  return { fecha: new Date(d.getTime() - d.getTimezoneOffset()*60000).toISOString().slice(0,10), hora: d.getHours() };
+}
+// Lo que quedó en el teléfono sin señal, para este sector y turno.
+const enfEnCola = () => leerCola().filter(x => x.usuario === usuarioId && x.fn === 'enf_guardar' && enfCtx &&
+  x.args.p_fecha === enfCtx.fecha && x.args.p_turno === enfCtx.turno && x.args.p_servicio === enfCtx.servicio);
+
+function enfPintarTurnos(){
+  const f = $('enfFecha').value, antes = $('enfTurno').value;
+  const op = l => l.map(t => `<option value="${t}">${enfNombreTurno(t)}</option>`).join('');
+  $('enfTurno').innerHTML = !f ? '' : ENF.finDeSemana(f) ? op(ENF.SADOFE)
+    : ENF.esSadofe(f) ? `<optgroup label="Feriado">${op(ENF.SADOFE)}</optgroup><optgroup label="Día hábil">${op(ENF.HABILES)}</optgroup>`
+    : `<optgroup label="Día hábil">${op(ENF.HABILES)}</optgroup><optgroup label="Feriado o no laborable">${op(ENF.SADOFE)}</optgroup>`;
+  const a = enfAhora();
+  if(f === a.fecha) $('enfTurno').value = ENF.turnoDe(a.fecha, a.hora);
+  else if([...$('enfTurno').options].some(o => o.value === antes)) $('enfTurno').value = antes;
+}
+$('enfFecha').addEventListener('change', enfPintarTurnos);
+
+function enfOcultarTodo(){ ver('enfInicio', false); ver('enfSectorVista', false); ver('enfCamaVista', false); }
+
+function enfAbrir(){
+  ['pasoContexto','pasoCarga','pasoMensual','pasoActividad','pasoBundle','pasoInfecciones'].forEach(p => ver(p, false));
+  ver('pasoEnfermeria', true);
+  window.scrollTo({ top:0 });
+  if(typeof ENF === 'undefined'){
+    enfOcultarTodo(); ver('enfInicio', true);
+    return mostrarAviso('enfAvisoInicio', 'No se pudieron cargar las preguntas. Cerrá la app y volvé a abrirla con señal.');
+  }
+  const sect = Object.keys(ENF.CAMAS), antes = $('enfSector').value || localStorage.getItem('enf-sector:' + usuarioId) || '';
+  $('enfSector').innerHTML = '<option value="">Elegir…</option>' + sect.map(s => `<option>${s}</option>`).join('');
+  $('enfSector').value = sect.includes(antes) ? antes : '';
+  enfMostrarInicio(true);
+}
+function enfMostrarInicio(hoy){
+  enfCtx = null; enfCama = null; enfB = null;
+  enfOcultarTodo(); ver('enfInicio', true); ocultarAviso('enfAvisoInicio');
+  const a = enfAhora();
+  $('enfFecha').max = a.fecha;
+  if(hoy || !$('enfFecha').value) $('enfFecha').value = a.fecha;
+  if(hoy) enfPintarTurnos();
+}
+$('enfVerCamas').addEventListener('click', async () => {
+  ocultarAviso('enfAvisoInicio');
+  const fecha = $('enfFecha').value, turno = $('enfTurno').value, servicio = $('enfSector').value;
+  if(!fecha) return mostrarAviso('enfAvisoInicio', 'Elegí la fecha.');
+  if(fecha > enfAhora().fecha) return mostrarAviso('enfAvisoInicio', 'Esa fecha todavía no llegó.');
+  if(!turno) return mostrarAviso('enfAvisoInicio', 'Elegí el turno.');
+  if(!servicio) return mostrarAviso('enfAvisoInicio', 'Elegí el sector.');
+  localStorage.setItem('enf-sector:' + usuarioId, servicio);
+  enfCtx = { fecha, turno, servicio };
+  $('enfVerCamas').disabled = true;
+  await enfMostrarCamas();
+  $('enfVerCamas').disabled = false;
+});
+$('enfCambiar').addEventListener('click', () => enfMostrarInicio(false));
+
+async function enfMostrarCamas(){
+  const c = enfCtx;
+  enfCama = null; enfB = null;
+  const { data, error } = await leer(`enf:${c.fecha}:${c.turno}:${c.servicio}`,
+    () => db.rpc('enf_estado', { p_fecha: c.fecha, p_turno: c.turno, p_servicio: c.servicio }));
+  if(enfCtx !== c) return;
+  if(error && !esDeRed(error)){ enfMostrarInicio(false); return mostrarAviso('enfAvisoInicio', 'No se pudo abrir: ' + error.message); }
+  enfEstado = data || { cargadas:[], previas:[] };
+  enfOcultarTodo(); ver('enfSectorVista', true);
+  $('enfCtxSector').textContent = c.servicio;
+  $('enfCtxDetalle').textContent = `${fechaLegible(c.fecha)} · ${enfNombreTurno(c.turno)}`;
+  ver('enfSinDatos', !!error);
+  if(error) $('enfSinDatos').textContent = 'Sin señal: podés cargar igual, pero no se ven las camas que ya cargaron otros ni los dispositivos del turno anterior.';
+  enfPintarCamas();
+  window.scrollTo({ top:0 });
+}
+function enfPintarCamas(){
+  const cola = enfEnCola();
+  $('enfGrilla').innerHTML = ENF.CAMAS[enfCtx.servicio].map(n => {
+    const q = cola.filter(x => x.args.p_cama === n).pop();
+    const v = enfEstado.cargadas.find(x => x.cama === n);
+    const b = leerJSON(enfClaveBorr(enfCtx, n), null);
+    const [est, txt] = b ? ['sd', 'a medias'] : q ? ['ok', 'por enviar'] : v ? ['ok', v.vacia ? 'vacía' : v.mio ? 'cargada' : (v.quien || 'cargada').split(/[ ,]/)[0]] : ['', ''];
+    return `<button class="opcion ${est}" data-cama="${n}">${n}${txt ? `<small>${esc(txt)}</small>` : ''}</button>`;
+  }).join('');
+}
+$('enfGrilla').addEventListener('click', e => { const b = e.target.closest('.opcion'); if(b) enfAbrirCama(b.dataset.cama); });
+
+function enfAbrirCama(n){
+  if(enfEnCola().some(x => x.args.p_cama === n)) return toast('Esa cama está guardada en el teléfono: se envía cuando vuelva la señal');
+  const v = enfEstado.cargadas.find(x => x.cama === n);
+  // Una cama marcada vacía por otro se puede cargar si después entró un paciente.
+  const reemplaza = v && v.vacia && !v.puede;
+  if(v && !v.puede && !reemplaza) return toast(`La cama ${n} ya la cargó ${v.quien || 'otra persona'}`, true);
+  enfCama = n; enfMostrarFalta = false;
+  enfB = leerJSON(enfClaveBorr(), null);
+  if(!enfB && v && !reemplaza) enfB = { id: v.id, corrige: true, datos: JSON.parse(JSON.stringify(v.datos || {})), conf: {}, previa: null };
+  if(!enfB){
+    enfB = { id: icNuevoId(), corrige: false, datos: {}, conf: {}, previa: null };
+    const p = enfEstado.previas.find(x => x.cama === n);
+    if(p && !p.vacia){
+      const { datos, secciones } = ENF.dispositivosDe(p.datos || {});
+      if(secciones.length){
+        enfB.datos = datos; enfB.previa = { fecha: p.fecha, turno: p.turno };
+        secciones.forEach(s => enfB.conf[s] = true);
+      }
+    }
+  }
+  enfOcultarTodo(); ver('enfCamaVista', true);
+  $('enfCamaNum').textContent = n;
+  $('enfCamaDetalle').textContent = `${enfCtx.servicio} · ${fechaLegible(enfCtx.fecha)} · ${enfNombreTurno(enfCtx.turno)}`;
+  ver('enfCorrigiendo', enfB.corrige); ver('enfBorrar', enfB.corrige);
+  ver('enfVacia', !reemplaza && !(enfB.corrige && v && v.vacia));
+  $('enfDescartar').textContent = enfB.corrige ? 'Cancelar la corrección' : 'Descartar lo marcado';
+  $('enfGuardar').textContent = enfB.corrige ? 'Guardar corrección' : 'Guardar cama';
+  $('enfObs').value = enfB.datos.obs_txt || '';
+  ocultarAviso('enfAvisoGuardar');
+  enfPintarCama();
+  window.scrollTo({ top:0 });
+}
+
+const enfFaltantes = () => ENF.faltan(enfB.datos).concat(Object.keys(enfB.conf).filter(s => enfB.conf[s])
+  .map(s => ({ seccion:s, k:'conf', i:null, t:'Confirmar lo del turno anterior' })));
+
+function enfPintarCama(){
+  const d = enfB.datos, faltan = enfFaltantes();
+  const campo = (c, dato, lista, i) => {
+    const v = dato[c.k], falta = enfMostrarFalta && faltan.some(f => f.k === c.k && f.i === i && (!lista || f.seccion === lista.sec));
+    const chips = ENF.opciones(c, dato).map(([k, t]) => {
+      const on = Array.isArray(v) ? v.includes(k) : v === k;
+      return `<button data-k="${c.k}" data-v="${k}"${lista ? ` data-l="${lista.k}" data-i="${i}"` : ''} aria-pressed="${on}" class="${on ? 'on' : ''}${on && c.cumple && k === 'no' ? ' malo' : ''}">${t}</button>`;
+    }).join('');
+    const ayuda = c.ayuda ? c.ayuda(dato) : '';
+    return `<div class="enfCampo${falta ? ' marcar' : ''}" data-campo="${lista ? lista.k + '-' + i + '-' : ''}${c.k}"><div>${c.td ? c.td(dato) : c.t}` +
+      `${c.k === 'gcs_m' && ENF.glasgow(d) ? ` <b>· Glasgow ${ENF.glasgow(d)}</b>` : ''}</div>` +
+      `<div class="icChips">${chips}</div>${ayuda ? `<small>${ayuda}</small>` : ''}</div>`;
+  };
+  $('enfSecciones').innerHTML = ENF.SECCIONES.map(s => {
+    const n = faltan.filter(f => f.seccion === s.clave).length;
+    return `<section class="enfSec" data-sec="${s.clave}"><h3>${s.titulo}<span class="${n ? '' : 'ok'}">${n ? (n === 1 ? 'falta 1' : 'faltan ' + n) : '✓ Completo'}</span></h3>` +
+      (enfB.conf[s.clave] ? `<div class="enfConf" data-campo="conf"><span>Traído del turno anterior. ¿Los dispositivos siguen igual?</span><button data-conf="${s.clave}">Sigue igual</button></div>` : '') +
+      s.campos.filter(c => ENF.visible(c, d)).map(c => c.tipo !== 'lista' ? campo(c, d, null, null)
+        : (d[c.k] || []).map((x, i) => `<div class="enfItem"><h4>${c.t} ${i + 1}${d[c.k].length > 1 ? `<button class="quitar" data-quitar="${c.k}" data-i="${i}">Quitar</button>` : ''}</h4>` +
+            c.sub.filter(q => ENF.visible(q, x)).map(q => campo(q, x, { k:c.k, sec:s.clave }, i)).join('') + '</div>').join('') +
+          `<button class="enfOtro" data-otro="${c.k}">${c.otro}</button>`).join('') + '</section>';
+  }).join('');
+  ver('enfPrevia', !!enfB.previa);
+  if(enfB.previa) $('enfPrevia').innerHTML = `<b>Dispositivos traídos del turno anterior</b><span>${fechaLegible(enfB.previa.fecha)} · ${enfNombreTurno(enfB.previa.turno)}. ` +
+    'Revisalos y confirmalos o cambialos; el resto se carga de cero.</span><div class="acciones"><button id="enfOtroPaciente">Es otro paciente: empezar de cero</button></div>';
+  $('enfFaltan').innerHTML = faltan.length ? `Faltan <b>${faltan.length}</b> ${faltan.length === 1 ? 'respuesta' : 'respuestas'}` : '<b>Todo completo</b>';
+}
+
+$('enfSecciones').addEventListener('click', e => {
+  const b = e.target.closest('button'); if(!b) return;
+  const d = enfB.datos, sec = b.closest('.enfSec').dataset.sec;
+  const campos = ENF.SECCIONES.find(s => s.clave === sec).campos;
+  if(b.dataset.conf) delete enfB.conf[b.dataset.conf];
+  else if(b.dataset.otro){ d[b.dataset.otro].push({}); delete enfB.conf[sec]; }
+  else if(b.dataset.quitar){
+    if(!confirm('¿Quitarlo de esta cama?')) return;
+    d[b.dataset.quitar].splice(Number(b.dataset.i), 1); delete enfB.conf[sec];
+  } else if(b.dataset.k){
+    const { k, v, l, i } = b.dataset;
+    const c = l ? campos.find(x => x.k === l).sub.find(x => x.k === k) : campos.find(x => x.k === k);
+    const dato = l ? d[l][Number(i)] : d;
+    if(c.tipo === 'varios'){
+      const a = dato[k] || [];
+      dato[k] = a.includes(v) ? a.filter(x => x !== v) : v === c.nada ? [v] : a.filter(x => x !== c.nada).concat(v);
+    } else dato[k] = v;
+    if(l === 'accesos' && k === 'tipo'){ delete dato.loc; delete dato.maddox; }
+    // "Sí" en una lista abre el primer elemento.
+    campos.filter(x => x.tipo === 'lista' && ENF.visible(x, d) && !(d[x.k] || []).length).forEach(x => d[x.k] = [{}]);
+    if(c.disp) delete enfB.conf[sec];
+  }
+  enfGuardarBorr(); enfPintarCama();
+});
+$('enfPrevia').addEventListener('click', e => {
+  if(e.target.id !== 'enfOtroPaciente' || !confirm('¿Empezar de cero? Se borra lo marcado en esta cama.')) return;
+  enfB.datos = {}; enfB.conf = {}; enfB.previa = null; $('enfObs').value = '';
+  enfGuardarBorr(); enfPintarCama();
+});
+$('enfObs').addEventListener('input', () => { enfB.datos.obs_txt = $('enfObs').value; enfGuardarBorr(); });
+$('enfVolver').addEventListener('click', () => enfMostrarCamas());
+$('enfDescartar').addEventListener('click', () => {
+  if(!confirm(enfB.corrige ? '¿Cancelar la corrección? Queda como estaba.' : '¿Descartar lo marcado en esta cama?')) return;
+  enfTirarBorr(); enfMostrarCamas();
+});
+function enfIrALoQueFalta(){
+  const f = enfFaltantes(); if(!f.length) return;
+  enfMostrarFalta = true; enfPintarCama();
+  const s = $('enfSecciones').querySelector(`[data-sec="${f[0].seccion}"]`);
+  const lista = f[0].i === null ? null : ENF.SECCIONES.find(x => x.clave === f[0].seccion).campos.find(c => c.tipo === 'lista');
+  const c = s && s.querySelector(`[data-campo="${lista ? `${lista.k}-${f[0].i}-` : ''}${f[0].k}"]`);
+  (c || s).scrollIntoView({ behavior:'smooth', block:'center' });
+}
+$('enfFaltan').addEventListener('click', enfIrALoQueFalta);
+
+async function enfEnviar(vacia){
+  ocultarAviso('enfAvisoGuardar');
+  const btn = vacia ? $('enfVacia') : $('enfGuardar'), antes = btn.textContent, n = enfCama, corrige = enfB.corrige;
+  btn.disabled = true; btn.textContent = 'Guardando…';
+  const res = await guardarSeguro({
+    fn: 'enf_guardar',
+    etiqueta: `Valoración de enfermería, cama ${n} (${fechaLegible(enfCtx.fecha)}, ${enfNombreTurno(enfCtx.turno)})`,
+    args: { p_id: enfB.id, p_fecha: enfCtx.fecha, p_turno: enfCtx.turno, p_servicio: enfCtx.servicio, p_cama: n,
+            p_vacia: vacia, p_datos: vacia ? {} : ENF.limpiar(enfB.datos), p_corrige: corrige }
+  });
+  btn.disabled = false; btn.textContent = antes;
+  if(res.error){
+    mostrarAviso('enfAvisoGuardar', 'No se pudo guardar: ' + (res.error.message || res.error));
+    return $('enfAvisoGuardar').scrollIntoView({ block:'center' });
+  }
+  enfTirarBorr();
+  toast(res.encolado ? MSG_COLA : corrige ? `Cama ${n} corregida` : vacia ? `Cama ${n}: vacía` : `Cama ${n} guardada`);
+  await enfMostrarCamas();
+}
+$('enfGuardar').addEventListener('click', () => {
+  const f = enfFaltantes();
+  if(f.length){ toast(f.length === 1 ? `Falta: ${f[0].t}` : `Faltan ${f.length} respuestas`, true); return enfIrALoQueFalta(); }
+  enfEnviar(false);
+});
+$('enfVacia').addEventListener('click', () => {
+  if(confirm(`¿La cama ${enfCama} no tiene paciente?`)) enfEnviar(true);
+});
+$('enfBorrar').addEventListener('click', async () => {
+  if(!confirm(`¿Borrar la valoración de la cama ${enfCama}? Queda una copia para el administrador.`)) return;
+  const { error } = await conTiempo(db.rpc('enf_borrar', { p_id: enfB.id }));
+  if(error) return toast('No se pudo borrar: ' + error.message, true);
+  enfTirarBorr(); toast('Valoración borrada'); enfMostrarCamas();
+});
+
+/* ---- Ajustes: clave del tablero de enfermería ---- */
+async function enfPintarAjustes(){
+  const { data } = await db.rpc('enf_resumen');
+  ver('enfAjustes', !!data);
+  if(data) $('enfEstadoClave').textContent = data.clave
+    ? 'Ya hay una clave puesta. Si escribís otra, la reemplaza.'
+    : 'Todavía no hay clave: hasta que la pongas, nadie puede ver ese tablero.';
+}
+$('enfBtnClave').addEventListener('click', async () => {
+  ocultarAviso('enfAvisoClave');
+  const c1 = $('enfClave1').value, c2 = $('enfClave2').value;
+  if(c1.length < 8) return mostrarAviso('enfAvisoClave', 'La clave tiene que tener al menos 8 caracteres.');
+  if(c1 !== c2) return mostrarAviso('enfAvisoClave', 'Las dos claves no coinciden.');
+  const { error } = await db.rpc('enf_set_clave', { p_clave: c1 });
+  if(error) return mostrarAviso('enfAvisoClave', 'No se pudo guardar: ' + error.message);
+  $('enfClave1').value = ''; $('enfClave2').value = '';
+  toast('Clave del tablero de enfermería guardada');
+  enfPintarAjustes();
 });
 
 /* ================= Arranque ================= */

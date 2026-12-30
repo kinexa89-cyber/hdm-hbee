@@ -3,8 +3,8 @@
      si no hay señal, se usa la guardada.
    - La librería de Supabase, el logo y las fuentes se sirven desde lo guardado y se renuevan de fondo.
    - Las consultas a la base de datos NO pasan por acá: de eso se ocupa la cola de la app. */
-const VERSION = 'hdm-app-v1';
-const PROPIOS = ['./', 'index.html', 'logo.png', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png', 'manifest.json'];
+const VERSION = 'hdm-app-v2';
+const PROPIOS = ['./', 'index.html', 'enfermeria-def.js', 'logo.png', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png', 'manifest.json'];
 const EXTERNOS = ['https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2'];
 
 self.addEventListener('install', e => {
@@ -44,6 +44,16 @@ self.addEventListener('fetch', e => {
       } catch(_) {
         return (await c.match('index.html')) || (await c.match('./')) || Response.error();
       }
+    })());
+    return;
+  }
+
+  // Las preguntas de enfermería van junto con la página: primero la red, si no hay, lo guardado.
+  if(url.origin === self.location.origin && url.pathname.endsWith('/enfermeria-def.js')){
+    e.respondWith((async () => {
+      const c = await caches.open(VERSION);
+      try { const r = await fetch(req); if(r.ok) c.put('enfermeria-def.js', r.clone()); return r; }
+      catch(_) { return (await c.match('enfermeria-def.js')) || Response.error(); }
     })());
     return;
   }

@@ -340,6 +340,11 @@ svg.spark circle.medio{fill:var(--ambar)} svg.spark circle.bajo{fill:var(--rojo)
         <p>Paquetes de medidas de AVM, AVC, AVP, sonda vesical y lavado de manos. Acceso con clave.</p>
         <a class="botonIc" href="infecciones.html">Bundles Control de Infecciones 🔒</a>
       </div>
+      <div class="exportar">
+        <div class="rotulo">Enfermería</div>
+        <p>Valoración de cada paciente al inicio del turno en UTI A, B y C. Acceso con clave.</p>
+        <a class="botonIc" href="enfermeria.html">Valoración de enfermería 🔒</a>
+      </div>
     </aside>
     <div id="gruposInicio"></div>
   </div>
@@ -926,7 +931,7 @@ async function cargarCatalogo(){
     db.from('hdm_grupos').select('*').eq('activo', true).order('orden')
   ]);
   // Control de Infecciones no sale acá: tiene su propio tablero, con clave (infecciones.html).
-  const sueltos = (data || []).filter(b => b.tipo !== 'infecciones');
+  const sueltos = (data || []).filter(b => !['infecciones', 'enfermeria'].includes(b.tipo));
 
   // El bundle entero se arma con sus indicadores, y va justo antes del primero de ellos.
   catalogo = [];

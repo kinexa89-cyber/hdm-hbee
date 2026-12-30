@@ -1,0 +1,565 @@
+<!DOCTYPE html>
+<html lang="es-AR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0A131B">
+<meta name="color-scheme" content="dark">
+<meta name="robots" content="noindex">
+<title>Enfermería · Valoración al inicio del turno · HBEE</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --azul-900:#D6E7F3; --azul-700:#62AEE2; --azul-500:#4A9AD3; --azul-050:#172A3A;
+  --papel:#0D151C; --superficie:#151F29; --superficie-2:#1A2632;
+  --tinta:#E3EBF1; --tinta-suave:#8DA0AF; --linea:#25333F;
+  --verde:#3FBF87; --ambar:#E3A83D; --rojo:#F06E50; --oro:#E6C452;
+  --cabecera:#0A131B; --cabecera-texto:#7FA6C0; --boton:#2475AD;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{font-family:'IBM Plex Sans',system-ui,-apple-system,'Segoe UI',sans-serif;background:var(--papel);color:var(--tinta);font-size:16px;line-height:1.45}
+.oculto{display:none !important}
+button{font-family:inherit;cursor:pointer}
+header{background:var(--cabecera);color:#fff;padding:14px 20px;border-bottom:1px solid var(--linea)}
+header .interno{max-width:1180px;margin:0 auto;display:flex;align-items:center;gap:14px}
+header img{width:36px;height:36px;border-radius:9px}
+header h1{margin:0;font-size:1rem;font-weight:600;line-height:1.25;flex:1;min-width:0}
+header h1 span{display:block;font-weight:400;font-size:.78rem;color:var(--cabecera-texto);margin-top:1px}
+header a,header button{color:#fff;border:1px solid rgba(255,255,255,.3);background:transparent;border-radius:8px;padding:7px 11px;font-size:.8rem;text-decoration:none;white-space:nowrap}
+main{max-width:1180px;margin:0 auto;padding:20px}
+
+/* clave */
+.puerta{max-width:420px;margin:8vh auto 0;background:var(--superficie);border:1px solid var(--linea);border-radius:14px;padding:26px 22px}
+.puerta h2{margin:0 0 6px;font-size:1.1rem}
+.puerta p{margin:0 0 18px;font-size:.86rem;color:var(--tinta-suave)}
+.puerta label{display:block;font-size:.8rem;color:var(--tinta-suave);margin-bottom:6px}
+.puerta input{width:100%;padding:13px 14px;border:1px solid var(--linea);border-radius:10px;background:var(--papel);color:var(--tinta);font-size:16px;font-family:inherit}
+.boton{width:100%;margin-top:14px;padding:14px;border:0;border-radius:10px;background:var(--boton);color:#fff;font-weight:600;font-size:1rem}
+.boton[disabled]{opacity:.55}
+.aviso{margin-top:12px;padding:10px 12px;border-radius:10px;font-size:.85rem;background:#3A1C14;color:#F3A58F;border:1px solid #5A2A1E}
+
+/* filtros */
+.filtros{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:18px;align-items:center}
+.filtros select{padding:9px 12px;border:1px solid var(--linea);border-radius:9px;background:var(--superficie);font-family:inherit;font-size:.85rem;color:var(--tinta);flex:1 1 180px;min-width:0}
+.filtros button{padding:9px 14px;border:1px solid var(--borde,#24415A);border-radius:9px;background:var(--azul-050);color:var(--azul-700);font-size:.85rem;font-weight:600;flex:0 0 auto}
+.contexto{font-size:.82rem;color:var(--tinta-suave);margin:-6px 0 18px}
+.contexto b{color:var(--tinta);font-weight:600}
+
+/* tarjetas */
+.grillaKpi{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px;margin-bottom:18px}
+.kpi{background:var(--superficie);border:1px solid var(--linea);border-radius:14px;padding:14px;text-align:left;color:inherit;font:inherit;display:flex;flex-direction:column;gap:4px;min-width:0}
+.kpi.activo{border-color:var(--azul-500);box-shadow:0 0 0 2px rgba(74,154,211,.35) inset}
+.kpi .nombre{font-size:.78rem;font-weight:600;color:var(--tinta-suave);text-transform:uppercase;letter-spacing:.06em;display:flex;align-items:center;gap:7px}
+.kpi .nombre i{width:9px;height:9px;border-radius:50%;background:var(--linea)}
+.kpi strong{font-size:2rem;font-weight:700;line-height:1.05;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.kpi small{font-size:.76rem;color:var(--tinta-suave)}
+.oro{color:var(--oro)} .alto{color:var(--verde)} .medio{color:var(--ambar)} .bajo{color:var(--rojo)} .sd{color:var(--tinta-suave)}
+i.oro{background:var(--oro)!important} i.alto{background:var(--verde)!important} i.medio{background:var(--ambar)!important} i.bajo{background:var(--rojo)!important}
+.estadoTxt{font-size:.72rem;font-weight:600}
+
+.fila{display:grid;grid-template-columns:1fr;gap:18px;margin-bottom:18px;align-items:start}
+#tablaRondas td:nth-child(2),#tablaRondas td:nth-child(3),#tablaRondas th:nth-child(2),#tablaRondas th:nth-child(3){text-align:left}
+@media (min-width:860px){ .fila.dos{grid-template-columns:1fr 1fr} }
+.panel{background:var(--superficie);border:1px solid var(--linea);border-radius:14px;padding:18px;min-width:0}
+.panel h2{margin:0 0 3px;font-size:.98rem;font-weight:600}
+.panel p.sub{margin:0 0 14px;font-size:.8rem;color:var(--tinta-suave)}
+
+/* barras por medida */
+.medida{display:grid;grid-template-columns:minmax(0,1fr) 64px;gap:4px 10px;align-items:center;padding:7px 0;border-bottom:1px solid var(--linea)}
+.medida:last-child{border-bottom:0}
+.medida .txt{font-size:.84rem}
+.medida .txt small{color:var(--tinta-suave);font-size:.72rem;margin-left:4px}
+.medida .val{text-align:right;font-weight:600;font-variant-numeric:tabular-nums;font-size:.9rem}
+.medida .pista{grid-column:1/-1;height:8px;border-radius:4px;background:var(--azul-050);overflow:hidden}
+.medida .pista u{display:block;height:100%;border-radius:4px;text-decoration:none}
+u.oro{background:var(--oro)} u.alto{background:var(--verde)} u.medio{background:var(--ambar)} u.bajo{background:var(--rojo)}
+.medida.todo .txt{font-weight:600}
+
+/* tendencia */
+svg.tend{width:100%;height:auto;display:block}
+svg .eje{stroke:var(--linea);stroke-width:1}
+svg .meta{stroke:var(--tinta-suave);stroke-width:1;stroke-dasharray:4 4}
+svg .linea{fill:none;stroke:var(--azul-700);stroke-width:2}
+svg .punto{stroke:var(--superficie);stroke-width:2}
+svg .punto.oro{fill:var(--oro)} svg .punto.alto{fill:var(--verde)} svg .punto.medio{fill:var(--ambar)} svg .punto.bajo{fill:var(--rojo)}
+svg text{fill:var(--tinta-suave);font-size:11px;font-family:inherit}
+svg text.valor{fill:var(--tinta);font-size:11.5px;font-weight:600}
+
+/* tablas */
+table{width:100%;border-collapse:collapse;font-size:.84rem}
+th,td{padding:8px 6px;border-bottom:1px solid var(--linea);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th{font-size:.72rem;font-weight:600;color:var(--tinta-suave);text-transform:uppercase;letter-spacing:.05em}
+td b{font-weight:600}
+.scroll{overflow-x:auto}
+.nota{font-size:.76rem;color:var(--tinta-suave);margin:10px 0 0}
+.chipsAisl{display:flex;flex-wrap:wrap;gap:8px}
+.chipsAisl div{flex:1 1 120px;background:var(--superficie-2);border:1px solid var(--linea);border-radius:10px;padding:10px 12px}
+.chipsAisl b{display:block;font-size:1.4rem;font-weight:700;font-variant-numeric:tabular-nums}
+.chipsAisl span{font-size:.76rem;color:var(--tinta-suave)}
+.leyenda{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:.74rem;color:var(--tinta-suave);margin:0 0 14px}
+.leyenda span{display:flex;align-items:center;gap:5px}
+.leyenda i{width:9px;height:9px;border-radius:50%}
+.credito{text-align:center;font-size:.72rem;color:var(--tinta-suave);padding:16px 20px 26px;margin:0}
+
+/* propio de enfermería */
+.panel{margin-bottom:18px}
+.fila .panel{margin-bottom:0}
+.grupoT{margin:26px 0 10px;font-size:.78rem;font-weight:600;color:var(--tinta-suave);text-transform:uppercase;letter-spacing:.08em}
+u.neutro{background:var(--azul-500)}
+.panel h3{margin:16px 0 2px;font-size:.84rem;font-weight:600;color:var(--azul-900)}
+.panel h3:first-of-type{margin-top:4px}
+.camasT{display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:8px;margin-bottom:14px}
+.camaT{background:var(--superficie-2);border:1px solid var(--linea);border-radius:12px;padding:10px 11px;text-align:left;color:inherit;font:inherit;min-width:0;min-height:86px;display:flex;flex-direction:column;gap:4px}
+.camaT.abierta{border-color:var(--azul-500);box-shadow:0 0 0 2px rgba(74,154,211,.35) inset}
+.camaT .cab{display:flex;justify-content:space-between;align-items:center;gap:6px}
+.camaT .cab b{font-size:1rem}
+.camaT .cab em{font-style:normal;font-size:.7rem;font-weight:600;padding:2px 7px;border-radius:999px;background:rgba(63,191,135,.16);color:var(--verde)}
+.camaT .cab em.no{background:rgba(240,110,80,.18);color:var(--rojo)}
+.camaT span{font-size:.75rem;line-height:1.35;color:var(--tinta-suave)}
+.camaT.libre{opacity:.6}
+.detalle{border:1px solid var(--azul-500);border-radius:12px;padding:14px;margin-bottom:14px;background:var(--papel);scroll-margin-top:12px}
+.detalle h3{margin:0 0 2px!important;font-size:.95rem!important}
+.detalle .cuando{font-size:.78rem;color:var(--tinta-suave);margin:0 0 10px}
+.detalle dl{display:grid;grid-template-columns:1fr;gap:0 24px;margin:0}
+@media (min-width:760px){ .detalle dl{grid-template-columns:1fr 1fr} }
+.detalle dl div{display:flex;justify-content:space-between;gap:14px;padding:6px 0;border-bottom:1px solid var(--linea);font-size:.82rem}
+.detalle dt{color:var(--tinta-suave)} .detalle dd{margin:0;text-align:right;font-weight:500}
+.detalle dd.no{color:var(--rojo);font-weight:600}
+details{margin-bottom:18px}
+summary{cursor:pointer;padding:14px 16px;border:1px solid var(--linea);border-radius:12px;background:var(--superficie);font-size:.9rem;font-weight:600;color:var(--azul-700);margin-bottom:12px}
+@media (max-width:600px){ header h1 span{display:none} header .interno{gap:10px} header h1{font-size:.9rem} header a,header button{padding:7px 9px;font-size:.75rem} }
+#faltantes td{white-space:normal}
+#faltantes td:nth-child(2),#faltantes th:nth-child(2),#faltantes td:last-child,#faltantes th:last-child{text-align:left}
+</style>
+</head>
+<body>
+<header>
+  <div class="interno">
+    <img src="logo.png" alt="" onerror="this.style.display='none'">
+    <h1>Enfermería · Valoración al inicio del turno
+      <span>Hospital del Bicentenario Esteban Echeverría · acceso restringido</span></h1>
+    <a href="tablero.html">Tablero general</a>
+    <button id="btnSalir" class="oculto">Salir</button>
+  </div>
+</header>
+
+<main>
+  <section id="vistaClave" class="puerta">
+    <h2>Valoración de enfermería</h2>
+    <p>Estos resultados son de uso interno. Escribí la clave para verlos.</p>
+    <form id="formClave">
+      <label for="inClave">Clave</label>
+      <input id="inClave" type="password" autocomplete="current-password" required>
+      <button class="boton" id="btnEntrar" type="submit">Entrar</button>
+      <div class="aviso oculto" id="avisoClave"></div>
+    </form>
+  </section>
+
+  <section id="vistaTablero" class="oculto">
+    <div class="filtros">
+      <select id="fPeriodo" aria-label="Período"></select>
+      <select id="fSector" aria-label="Sector"><option value="">UTI A + B + C</option><option>UTI A</option><option>UTI B</option><option>UTI C</option></select>
+      <select id="fTurno" aria-label="Turno"></select>
+      <button id="btnExcel">Descargar Excel</button>
+    </div>
+    <p class="contexto" id="contexto">Cargando…</p>
+    <div class="aviso oculto" id="avisoDatos" style="margin-bottom:14px"></div>
+    <div class="grillaKpi" id="kpis"></div>
+
+    <div class="panel">
+      <h2>Estado actual, cama por cama</h2>
+      <p class="sub">La última valoración de cada cama en las últimas 48 h. Tocá una para ver el detalle. No depende del período elegido.</p>
+      <div id="actual"></div>
+    </div>
+
+    <h2 class="grupoT">Cumplimiento</h2>
+    <div class="leyenda">
+      <span><i class="oro"></i>95% o más</span><span><i class="alto"></i>80 a 95%</span>
+      <span><i class="medio"></i>60 a 80%</span><span><i class="bajo"></i>menos de 60%</span>
+    </div>
+    <div class="fila dos">
+      <div class="panel"><h2>Seguridad del paciente</h2><p class="sub">Valoraciones que cumplen cada punto. «No corresponde» no cuenta.</p><div id="cSeg"></div></div>
+      <div class="panel"><h2>Dispositivos</h2><p class="sub">Rotulación, curación y fijación, sobre los dispositivos valorados.</p><div id="cDisp"></div></div>
+    </div>
+    <div class="fila dos">
+      <div class="panel"><h2>Por UTI y por turno</h2><p class="sub">Cumplimiento: todos los puntos de seguridad y dispositivos juntos.</p><div class="scroll"><table id="tComparar"></table></div></div>
+      <div class="panel"><h2>Camas sin cargar</h2><p class="sub">Turnos ya terminados de los últimos 3 días. Las camas vacías también se marcan.</p><div class="scroll"><table id="faltantes"></table></div></div>
+    </div>
+    <div class="panel oculto" id="panelTend">
+      <h2>Cumplimiento por mes</h2><p class="sub">Todos los puntos de seguridad y dispositivos juntos.</p>
+      <svg class="tend" id="tendencia" viewBox="0 0 700 220" role="img" aria-label="Cumplimiento por mes"></svg>
+    </div>
+
+    <h2 class="grupoT">Accesos vasculares y piel</h2>
+    <div class="panel"><h2>Accesos por tipo</h2><p class="sub">Cada acceso cuenta una vez por turno valorado.</p><div class="scroll"><table id="tAccesos"></table></div></div>
+    <div class="fila dos">
+      <div class="panel"><h2>Complicaciones y Maddox</h2><p class="sub">Sobre los accesos valorados.</p><div id="dAcc"></div></div>
+      <div class="panel"><h2>Piel y movilidad</h2><p class="sub">Sobre las valoraciones: un paciente con una lesión cuenta en cada turno.</p><div id="dPiel"></div></div>
+    </div>
+    <details><summary>Localización de los accesos</summary><div class="panel"><h2>Localización de los accesos</h2><p class="sub">Cuántos hay en cada sitio, sobre los accesos de ese tipo.</p><div id="dLoc"></div></div></details>
+
+    <details><summary>Características de los pacientes: neurológico, respiratorio, nutrición y más</summary>
+    <div class="fila dos">
+      <div class="panel"><h2>Neurológico</h2><p class="sub">Sobre las valoraciones del período.</p><div id="dNeuro"></div></div>
+      <div class="panel"><h2>Respiratorio y cardiovascular</h2><p class="sub">Sobre las valoraciones del período.</p><div id="dResp"></div></div>
+    </div>
+    <div class="fila dos">
+      <div class="panel"><h2>Nutrición, eliminación y drenajes</h2><p class="sub">Sobre las valoraciones del período.</p><div id="dNutri"></div></div>
+      <div class="panel"><h2>Aislamiento y ocupación</h2><p class="sub">Un paciente puede tener más de un aislamiento.</p><div id="dAisl"></div></div>
+    </div>
+    </details>
+    <p class="nota">Los porcentajes salen de valoraciones, no de pacientes distintos: como no se guarda ningún dato que lo identifique, un paciente internado varios días suma una por turno.</p>
+  </section>
+</main>
+<p class="credito">Elaborado por Lic. Klogo Daniel Rodriguez</p>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="enfermeria-def.js"></script>
+<script>
+const SUPABASE_URL  = 'https://zughpawzljguixbpfuks.supabase.co';
+const SUPABASE_ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inp1Z2hwYXd6bGpndWl4YnBmdWtzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODg0MzA3NzksImV4cCI6MjEwNDAwNjc3OX0.UscegV-DzTDK-meFGr6J-qnNXGve6_wlBZHDUEsQpso';
+const db = supabase.createClient(SUPABASE_URL, SUPABASE_ANON, { auth: { persistSession:false } });
+
+const $ = id => document.getElementById(id);
+const ver = (id, si) => $(id).classList.toggle('oculto', !si);
+const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' })[c]);
+const MESES = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+const mesLargo = p => { const [a, m] = p.split('-'); return `${MESES[m - 1]} ${a}`; };
+const mesCorto = p => { const [a, m] = p.split('-'); return `${MESES[m - 1].slice(0, 3)} ${a.slice(2)}`; };
+const fechaLegible = iso => { const [a, m, d] = iso.split('-'); return `${d}/${m}/${a}`; };
+const pct = (a, b) => b ? Math.round(a / b * 1000) / 10 : null;
+const fmt = p => p === null ? '—' : p.toFixed(1).replace('.', ',') + '%';
+const clase = p => p === null ? 'sd' : p >= 95 ? 'oro' : p >= 80 ? 'alto' : p >= 60 ? 'medio' : 'bajo';
+const ESTADO = { oro:'Excelente', alto:'En meta', medio:'Atención', bajo:'Fuera de meta', sd:'Sin datos' };
+const SECTORES = Object.keys(ENF.CAMAS);
+const TURNOS = [...ENF.HABILES, ...ENF.SADOFE];
+const nombreTurno = t => ENF.NOMBRE_TURNO[t] || t;
+const campoDe = k => ENF.SECCIONES.flatMap(s => s.campos).find(c => c.k === k);
+const subDe = (l, k) => campoDe(l).sub.find(c => c.k === k);
+
+let clave = sessionStorage.getItem('enf-clave') || '';
+let actual = null;        // { desde, camas, faltantes }
+let tramos = {};          // 'desde|hasta' -> { grupos, cobertura }
+let abierta = null;       // cama con el detalle abierto
+let pedido = 0;
+
+/* ---------- Entrar ---------- */
+function volverAClave(msg){
+  $('avisoClave').textContent = msg || ''; ver('avisoClave', !!msg);
+  ver('vistaTablero', false); ver('btnSalir', false); ver('vistaClave', true);
+}
+async function rpc(fn, args){
+  const { data, error } = await db.rpc(fn, args);
+  if(error) throw new Error(error.message || 'No se pudo conectar.');
+  if(data && data.error){ const e = new Error(data.error); e.clave = /clave/i.test(data.error); throw e; }
+  return data;
+}
+async function entrar(c){
+  try { actual = await rpc('enf_actual', { p_clave: c }); return true; }
+  catch(e){ volverAClave(e.message); return false; }
+}
+$('formClave').addEventListener('submit', async e => {
+  e.preventDefault();
+  ver('avisoClave', false);
+  const c = $('inClave').value; if(!c) return;
+  $('btnEntrar').disabled = true; $('btnEntrar').textContent = 'Verificando…';
+  const ok = await entrar(c);
+  $('btnEntrar').disabled = false; $('btnEntrar').textContent = 'Entrar';
+  if(ok){ clave = c; sessionStorage.setItem('enf-clave', c); $('inClave').value = ''; abrir(); }
+});
+$('btnSalir').addEventListener('click', () => {
+  sessionStorage.removeItem('enf-clave'); clave = ''; actual = null; tramos = {}; abierta = null; volverAClave();
+});
+function abrir(){
+  ver('vistaClave', false); ver('vistaTablero', true); ver('btnSalir', true);
+  armarFiltros(); refrescar();
+}
+
+/* ---------- Período ---------- */
+const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+function armarFiltros(){
+  const hoy = new Date(), meses = [], desde = (actual.desde || iso(hoy)).slice(0, 7);
+  for(let d = new Date(hoy.getFullYear(), hoy.getMonth(), 1); iso(d).slice(0, 7) >= desde && meses.length < 36; d.setMonth(d.getMonth() - 1)) meses.push(iso(d).slice(0, 7));
+  const antes = $('fPeriodo').value || 'd30';
+  $('fPeriodo').innerHTML = '<optgroup label="Rango"><option value="d1">Hoy</option><option value="d7">Últimos 7 días</option><option value="d30">Últimos 30 días</option>' +
+    '<option value="u3">Últimos 3 meses</option><option value="u6">Últimos 6 meses</option><option value="u12">Últimos 12 meses</option></optgroup>' +
+    `<optgroup label="Mes">${meses.map(m => `<option value="${m}">${mesLargo(m)}</option>`).join('')}</optgroup>`;
+  $('fPeriodo').value = [...$('fPeriodo').options].some(o => o.value === antes) ? antes : 'd30';
+  if(!$('fTurno').options.length) $('fTurno').innerHTML = '<option value="">Todos los turnos</option>' + TURNOS.map(t => `<option value="${t}">${nombreTurno(t)}</option>`).join('');
+}
+// El período partido en tramos de a un mes de calendario: [{ mes, desde, hasta }]
+function tramosDelPeriodo(){
+  const v = $('fPeriodo').value, hoy = new Date();
+  let a, b = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate());
+  if(/^\d{4}-\d{2}$/.test(v)){ const [y, m] = v.split('-').map(Number); a = new Date(y, m - 1, 1); const fin = new Date(y, m, 0); if(fin < b) b = fin; }
+  else if(v[0] === 'd') a = new Date(b.getFullYear(), b.getMonth(), b.getDate() - Number(v.slice(1)) + 1);
+  else a = new Date(b.getFullYear(), b.getMonth() - Number(v.slice(1)) + 1, 1);
+  if(actual.desde){ const [y, m, d] = actual.desde.split('-').map(Number); const p = new Date(y, m - 1, d); if(p > a) a = p; }
+  const out = [];
+  while(a <= b){
+    const fin = new Date(a.getFullYear(), a.getMonth() + 1, 0), h = fin < b ? fin : b;
+    out.push({ mes: iso(a).slice(0, 7), desde: iso(a), hasta: iso(h) });
+    a = new Date(a.getFullYear(), a.getMonth() + 1, 1);
+  }
+  return out;
+}
+['fPeriodo', 'fSector', 'fTurno'].forEach(id => $(id).addEventListener('change', () => id === 'fPeriodo' ? refrescar() : pintar()));
+
+async function refrescar(){
+  const n = ++pedido, ts = tramosDelPeriodo(), hoy = iso(new Date());
+  ver('avisoDatos', false);
+  try {
+    // Un mes cerrado no se vuelve a pedir; el que está en curso, siempre.
+    const nuevos = await Promise.all(ts.map(async t => {
+      const k = t.desde + '|' + t.hasta;
+      return [k, tramos[k] && t.hasta < hoy ? tramos[k] : await rpc('enf_tablero', { p_clave: clave, p_desde: t.desde, p_hasta: t.hasta })];
+    }));
+    if(n !== pedido) return;
+    nuevos.forEach(([k, v]) => tramos[k] = v);
+    pintar();
+  } catch(e){
+    if(n !== pedido) return;
+    if(e.clave) return volverAClave(e.message);
+    $('avisoDatos').textContent = 'No se pudieron leer los datos: ' + e.message; ver('avisoDatos', true);
+  }
+}
+
+/* ---------- Cuentas ---------- */
+function sumar(ts, sector = $('fSector').value, turno = $('fTurno').value){
+  const c = {}, cob = { esperadas:0, hechas:0 };
+  for(const t of ts){
+    const d = tramos[t.desde + '|' + t.hasta]; if(!d) continue;
+    for(const g of d.grupos) if((!sector || g.servicio === sector) && (!turno || g.turno === turno))
+      for(const [k, n] of Object.entries(g.c)) c[k] = (c[k] || 0) + n;
+    for(const g of d.cobertura) if((!sector || g.servicio === sector) && (!turno || g.turno === turno)){ cob.esperadas += g.esperadas; cob.hechas += g.hechas; }
+  }
+  return { n: k => c[k] || 0, cob };
+}
+// Puntos de cumplimiento: [{ grupo, texto, si, no }]
+function puntos(s){
+  const out = [];
+  for(const sec of ENF.SECCIONES) for(const c of sec.campos){
+    if(c.cumple) out.push({ grupo: sec.clave === 'seg' ? 'seg' : 'disp', texto: c.cumple, si: s.n(c.k + '|si'), no: s.n(c.k + '|no'), nc: s.n(c.k + '|nc') });
+    if(c.k === 'accesos') for(const [t, nombre] of ENF.TIPOS_ACCESO) for(const q of c.sub) if(q.cumple)
+      out.push({ grupo:'disp', texto: `${nombre}: ${q.cumple.toLowerCase()}`, si: s.n(`acc|${t}|${q.k}|si`), no: s.n(`acc|${t}|${q.k}|no`), nc:0 });
+  }
+  return out;
+}
+const global = s => { const p = puntos(s), si = p.reduce((a, x) => a + x.si, 0), no = p.reduce((a, x) => a + x.no, 0); return { si, n: si + no, v: pct(si, si + no) }; };
+const accesos = (s, t) => ENF.TIPOS_ACCESO.filter(x => !t || x[0] === t).reduce((a, [k]) => ({ n: a.n + s.n('acc|' + k), comp: a.comp + s.n('acc|' + k) - s.n(`acc|${k}|comp|no`) }), { n:0, comp:0 });
+
+/* ---------- Pintar ---------- */
+function barra(txt, v, det, color){
+  return `<div class="medida"><span class="txt">${esc(txt)}<small>${esc(det)}</small></span><span class="val ${color ? '' : clase(v)}">${fmt(v)}</span>` +
+    `<span class="pista"><u class="${color || clase(v)}" style="width:${v || 0}%"></u></span></div>`;
+}
+const nada = '<p class="nota">Sin datos en este período.</p>';
+// Reparto de una pregunta: cuántas veces salió cada opción, de la más a la menos frecuente (o en orden si es una escala).
+function reparto(titulo, filas, base, orden){
+  let f = filas.filter(x => x[1]); if(!orden) f = f.sort((a, b) => b[1] - a[1]);
+  return `<h3>${titulo}</h3>` + (base && f.length ? f.map(([t, n]) => barra(t, pct(n, base), `${n} de ${base}`, 'neutro')).join('') : '<p class="nota">Sin datos.</p>');
+}
+const deCampo = (s, k, sacar = []) => campoDe(k).op.filter(o => !sacar.includes(o[0])).map(([v, t]) => [t, s.n(k + '|' + v)]);
+
+function pintar(){
+  const ts = tramosDelPeriodo(), s = sumar(ts), pac = s.n('pac'), total = s.n('total');
+  $('contexto').innerHTML = total
+    ? `<b>${total}</b> ${total === 1 ? 'cama cargada' : 'camas cargadas'} · <b>${pac}</b> con paciente · ${fechaLegible(ts[0].desde)} a ${fechaLegible(ts[ts.length - 1].hasta)}`
+    : 'No hay valoraciones con ese filtro.';
+  const g = global(s), cob = pct(s.cob.hechas, s.cob.esperadas), acc = accesos(s), lpp = s.n('lpp_hay|si');
+  const kpi = (t, v, det, conColor) => `<div class="kpi"><span class="nombre">${conColor ? `<i class="${clase(v)}"></i>` : ''}${t}</span><strong class="${conColor ? clase(v) : ''}">${fmt(v)}</strong>` +
+    `${conColor ? `<span class="estadoTxt ${clase(v)}">${ESTADO[clase(v)]}</span>` : ''}<small>${det}</small></div>`;
+  $('kpis').innerHTML =
+    kpi('Cargadas', cob, s.cob.esperadas ? `${s.cob.hechas} de ${s.cob.esperadas} camas esperadas en turnos terminados` : 'todavía no terminó ningún turno', true) +
+    kpi('Cumplimiento', g.v, g.n ? `${g.si} de ${g.n} puntos de seguridad y dispositivos` : 'sin datos', true) +
+    kpi('Lesiones por presión', pct(lpp, pac), `${lpp} de ${pac} valoraciones`) +
+    kpi('Accesos con complicación', pct(acc.comp, acc.n), `${acc.comp} de ${acc.n} accesos valorados`) +
+    kpi('En AVM', pct(s.n('sop|avm'), pac), `${s.n('sop|avm')} de ${pac} valoraciones`);
+
+  const ps = puntos(s);
+  const bloque = gr => { const f = ps.filter(p => p.grupo === gr && p.si + p.no).map(p => ({ ...p, v: pct(p.si, p.si + p.no) })).sort((a, b) => a.v - b.v);
+    return f.length ? f.map(p => barra(p.texto, p.v, `${p.si} de ${p.si + p.no}${p.nc ? ` · ${p.nc} no corresponde` : ''}`)).join('') : nada; };
+  $('cSeg').innerHTML = bloque('seg'); $('cDisp').innerHTML = bloque('disp');
+
+  const comparar = (t, x) => { const m = global(x), a = accesos(x), c = pct(x.cob.hechas, x.cob.esperadas);
+    return x.n('total') || x.cob.esperadas ? `<tr><td>${esc(t)}</td><td><b class="${clase(c)}">${fmt(c)}</b></td><td><b class="${clase(m.v)}">${fmt(m.v)}</b></td><td>${fmt(pct(x.n('lpp_hay|si'), x.n('pac')))}</td><td>${fmt(pct(a.comp, a.n))}</td></tr>` : ''; };
+  const filas = SECTORES.map(x => comparar(x, sumar(ts, x))).join('') + TURNOS.map(x => comparar(nombreTurno(x), sumar(ts, $('fSector').value, x))).join('');
+  $('tComparar').innerHTML = filas ? `<tr><th></th><th>Cargadas</th><th>Cumplim.</th><th>LPP</th><th>Acc. con compl.</th></tr>${filas}` : '<tr><td>Sin datos.</td></tr>';
+
+  const tr = ENF.TIPOS_ACCESO.map(([k, t]) => { const n = s.n('acc|' + k); if(!n) return '';
+    const cel = v => `<td><b class="${clase(v)}">${fmt(v)}</b></td>`;
+    return `<tr><td>${t}</td><td>${n}</td>${cel(pct(s.n(`acc|${k}|cur|si`), n))}${cel(pct(s.n(`acc|${k}|rot|si`), n))}<td>${fmt(pct(n - s.n(`acc|${k}|comp|no`), n))}</td></tr>`; }).join('');
+  $('tAccesos').innerHTML = tr ? `<tr><th>Tipo</th><th>Accesos</th><th>Curación limpia</th><th>Rotulado</th><th>Con complicación</th></tr>${tr}` : '<tr><td>Sin accesos en este período.</td></tr>';
+  const suma = f => ENF.TIPOS_ACCESO.reduce((a, [k]) => a + s.n(f(k)), 0);
+  $('dAcc').innerHTML = reparto('Tipo de complicación', subDe('accesos', 'comp').op.slice(1).map(([v, t]) => [t, suma(k => `acc|${k}|comp|${v}`)]), acc.n) +
+    reparto('Escala de Maddox en AVP', Object.entries(ENF.MADDOX).map(([v, t]) => [`${v} · ${t}`, s.n('acc|avp|maddox|' + v)]), s.n('acc|avp'), true);
+  $('dLoc').innerHTML = acc.n ? ENF.TIPOS_ACCESO.filter(([k]) => s.n('acc|' + k)).map(([k, t]) =>
+    reparto(t, ENF.LOCS[k].map(([v, x]) => [x, s.n(`acc|${k}|loc|${v}`)]), s.n('acc|' + k))).join('') : nada;
+  $('dPiel').innerHTML = reparto('Estado de la piel', [['Piel íntegra', s.n('piel|si')], ['Con lesión por presión', lpp], ['Con herida quirúrgica', s.n('quir|si')]], pac, true) +
+    reparto('Estadio de las lesiones por presión', subDe('lpp', 'est').op.map(([v, t]) => [t, s.n('lpp|est|' + v)]), s.n('lpp_n'), true) +
+    reparto('Localización de las lesiones por presión', subDe('lpp', 'loc').op.map(([v, t]) => [t, s.n('lpp|loc|' + v)]), s.n('lpp_n')) +
+    reparto('Otras lesiones', deCampo(s, 'otras', ['no']), pac) + reparto('Posición del paciente', deCampo(s, 'pos'), pac);
+
+  const eva = [['Sin dolor (0)', [0, 0]], ['Leve (1 a 3)', [1, 3]], ['Moderado (4 a 6)', [4, 6]], ['Intenso (7 a 10)', [7, 10]]];
+  const entre = (k, [a, b]) => { let t = 0; for(let i = a; i <= b; i++) t += s.n(`${k}|${i}`); return t; };
+  const conPupila = pac - s.n('pup_sim|nv');
+  $('dNeuro').innerHTML = reparto('Glasgow', [['13 a 15', s.n('gcs|13-15')], ['9 a 12', s.n('gcs|9-12')], ['3 a 8', s.n('gcs|3-8')]], pac, true) +
+    reparto('RASS', deCampo(s, 'rass'), pac, true) +
+    reparto('Dolor por EVA', eva.map(([t, r]) => [t, entre('eva', r)]), s.n('dolor|eva'), true) +
+    reparto('Dolor por CPOT', [['0 a 2', entre('cpot', [0, 2])], ['3 o más', entre('cpot', [3, 8])]], s.n('dolor|cpot'), true) +
+    reparto('Simetría pupilar', deCampo(s, 'pup_sim'), pac) + reparto('Reactividad pupilar', deCampo(s, 'pup_react'), conPupila) +
+    reparto('Dispositivos neurológicos', deCampo(s, 'ndisp', ['no']), pac);
+  $('dResp').innerHTML = reparto('Soporte respiratorio', deCampo(s, 'sop'), pac) + reparto('Vía aérea en AVM', deCampo(s, 'via'), s.n('sop|avm')) +
+    reparto('Drogas vasoactivas', [...deCampo(s, 'drogas', ['no']), ['Sin drogas', s.n('drogas|no')]], pac) + reparto('Marcapasos', deCampo(s, 'marcapasos', ['no']), pac);
+  $('dNutri').innerHTML = reparto('Alimentación', deCampo(s, 'alim'), pac) + reparto('Sonda u otro dispositivo', deCampo(s, 'son_ali', ['no']), pac) +
+    reparto('Ostomías', deCampo(s, 'ostomia', ['no']), pac) + reparto('Diuresis', deCampo(s, 'uri'), pac) +
+    reparto('Drenajes por tipo', subDe('drenajes', 'tipo').op.map(([v, t]) => [t, s.n('drenajes|tipo|' + v)]), s.n('drenajes_n')) +
+    reparto('Drenajes por localización', subDe('drenajes', 'loc').op.map(([v, t]) => [t, s.n('drenajes|loc|' + v)]), s.n('drenajes_n'));
+  $('dAisl').innerHTML = reparto('Camas', [['Con paciente', pac], ['Vacías', s.n('vacia')]], total, true) + reparto('Aislamiento', deCampo(s, 'aisl'), pac);
+  pintarActual(); pintarFaltantes(); pintarTendencia(ts);
+}
+
+function pintarTendencia(ts){
+  const serie = ts.map(t => { const g = global(sumar([t])); return { mes:t.mes, p:g.v, n:g.n }; }).filter(x => x.p !== null);
+  ver('panelTend', serie.length > 1); if(serie.length < 2) return;
+  const W = 700, H = 220, mx = 40, my = 30, x = i => mx + i * (W - mx * 2) / (serie.length - 1), y = v => H - my - (v / 100) * (H - my * 2);
+  let o = [0, 50, 100].map(v => `<line class="eje" x1="${mx - 8}" y1="${y(v)}" x2="${W - 8}" y2="${y(v)}"></line><text x="0" y="${y(v) + 4}">${v}%</text>`).join('');
+  o += `<line class="meta" x1="${mx - 8}" y1="${y(80)}" x2="${W - 8}" y2="${y(80)}"></line>`;
+  o += `<path class="linea" d="${serie.map((s, i) => `${i ? 'L' : 'M'}${x(i)},${y(s.p)}`).join(' ')}"></path>`;
+  serie.forEach((s, i) => { o += `<g><title>${mesLargo(s.mes)}: ${fmt(s.p)} (${s.n} puntos)</title><circle class="punto ${clase(s.p)}" cx="${x(i)}" cy="${y(s.p)}" r="5"></circle></g>` +
+    `<text class="valor" x="${x(i)}" y="${y(s.p) - 11}" text-anchor="middle">${Math.round(s.p)}%</text><text x="${x(i)}" y="${H - 6}" text-anchor="middle">${mesCorto(s.mes)}</text>`; });
+  $('tendencia').innerHTML = o;
+}
+
+/* ---------- Estado actual ---------- */
+const verCampo = (c, v, d) => Array.isArray(v) ? v.map(x => ENF.texto(c, x, d)).join(', ') : ENF.texto(c, v, d);
+function detalleDe(v){
+  const f = [], d = v.datos;
+  for(const s of ENF.SECCIONES) for(const c of s.campos){
+    if(ENF.vacio(d[c.k]) || /^gcs_/.test(c.k)){ if(c.k === 'gcs_m' && ENF.glasgow(d)) f.push(['Glasgow', `${ENF.glasgow(d)} (O${d.gcs_o} V${d.gcs_v} M${d.gcs_m})`]); continue; }
+    const t = (c.td ? c.td(d) : c.t).replace(/[¿?]/g, '');
+    if(c.tipo !== 'lista') f.push([t, verCampo(c, d[c.k], d), c.cumple && d[c.k] === 'no']);
+    else d[c.k].forEach((x, i) => {
+      const cab = c.sub.filter(q => !q.cumple && q.k !== 'comp' && q.k !== 'maddox' && !ENF.vacio(x[q.k])).map(q => (q.k === 'est' ? 'estadio ' : '') + verCampo(q, x[q.k], x)).join(' · ');
+      const resto = c.sub.filter(q => (q.cumple || q.k === 'comp' || q.k === 'maddox') && !ENF.vacio(x[q.k])).map(q => q.k === 'maddox' ? `Maddox ${x.maddox}`
+        : q.k === 'comp' ? (x.comp.includes('no') ? 'sin complicaciones' : verCampo(q, x.comp, x).toLowerCase()) : `${q.cumple.toLowerCase()}: ${x[q.k] === 'si' ? 'sí' : 'no'}`).join(' · ');
+      f.push([`${c.t} ${i + 1}`, cab + (resto ? ' · ' + resto : ''), x.cur === 'no' || x.rot === 'no' || (x.comp && !x.comp.includes('no'))]);
+    });
+  }
+  if(d.obs_txt) f.push(['Observación', d.obs_txt]);
+  return `<div class="detalle" id="detalleCama"><h3>${esc(v.servicio)} · cama ${esc(v.cama)}</h3><p class="cuando">${fechaLegible(v.fecha)} · ${nombreTurno(v.turno)} · ${esc(v.quien || '')}</p>` +
+    `<dl>${f.map(([t, x, no]) => `<div><dt>${esc(t)}</dt><dd class="${no ? 'no' : ''}">${esc(x)}</dd></div>`).join('')}</dl></div>`;
+}
+function pintarActual(){
+  $('actual').innerHTML = SECTORES.filter(s => !$('fSector').value || s === $('fSector').value).map(s => {
+    const det = actual.camas.find(c => !c.vacia && abierta === c.servicio + c.cama && c.servicio === s);
+    return `<h3>${s}</h3><div class="camasT">${ENF.CAMAS[s].map(n => {
+      const v = actual.camas.find(c => c.servicio === s && c.cama === n);
+      if(!v) return `<div class="camaT libre"><div class="cab"><b>${n}</b></div><span>Sin valoración en 48 h</span></div>`;
+      const cuando = `${v.fecha.slice(8)}/${v.fecha.slice(5, 7)} · ${v.turno}`;
+      if(v.vacia) return `<div class="camaT libre"><div class="cab"><b>${n}</b></div><span>Vacía</span><span>${cuando}</span></div>`;
+      const d = v.datos, no = ENF.incumplidos(d).length, x = [];
+      x.push(ENF.texto(campoDe('sop'), d.sop) + (d.via ? ` (${d.via.toUpperCase()})` : ''));
+      x.push('Glasgow ' + ENF.glasgow(d));
+      if(!d.drogas.includes('no')) x.push('Drogas vasoactivas');
+      if(d.lpp_hay === 'si') x.push('LPP');
+      if((d.accesos || []).some(a => !a.comp.includes('no'))) x.push('Acceso con complicación');
+      if(!d.aisl.includes('no')) x.push('Aislamiento');
+      return `<button class="camaT${abierta === s + n ? ' abierta' : ''}" data-cama="${s + n}"><div class="cab"><b>${n}</b><em class="${no ? 'no' : ''}">${no ? no + ' ✗' : '✓'}</em></div><span>${esc(x.join(' · '))}</span><span>${cuando}</span></button>`;
+    }).join('')}</div>${det ? detalleDe(det) : ''}`;
+  }).join('') + '<p class="nota">El número con ✗ son los puntos de cumplimiento contestados «No».</p>';
+}
+$('actual').addEventListener('click', e => {
+  const b = e.target.closest('button[data-cama]'); if(!b) return;
+  abierta = abierta === b.dataset.cama ? null : b.dataset.cama;
+  pintarActual();
+  if(abierta && $('detalleCama')) $('detalleCama').scrollIntoView({ behavior:'smooth', block:'nearest' });
+});
+function pintarFaltantes(){
+  const f = actual.faltantes.filter(x => (!$('fSector').value || x.servicio === $('fSector').value) && (!$('fTurno').value || x.turno === $('fTurno').value));
+  const con = f.filter(x => x.faltan.length).slice(0, 18);
+  $('faltantes').innerHTML = !f.length ? '<tr><td>Todavía no terminó ningún turno.</td></tr>' : !con.length ? '<tr><td>No faltó ninguna cama.</td></tr>'
+    : '<tr><th>Turno</th><th>UTI</th><th>Sin cargar</th></tr>' + con.map(x => `<tr><td>${x.fecha.slice(8)}/${x.fecha.slice(5, 7)} · ${x.turno}</td><td>${x.servicio}</td>` +
+        `<td>${x.faltan.length === x.total ? 'Todas' : 'Camas ' + x.faltan.join(', ')}</td></tr>`).join('');
+}
+
+/* ================= Excel: cumplimiento, valoraciones una por una y accesos ================= */
+let excelJs = null;
+function cargarExcelJs(){
+  return excelJs || (excelJs = new Promise((ok, mal) => {
+    const sc = document.createElement('script');
+    sc.src = 'https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js';
+    sc.onload = () => ok(window.ExcelJS);
+    sc.onerror = () => { excelJs = null; mal(new Error('No se pudo cargar el generador de Excel.')); };
+    document.head.appendChild(sc);
+  }));
+}
+const AZUL = 'FF1F4E79', CELESTE = 'FFDDEBF7', GRIS = 'FFF2F2F2';
+const borde = { top:{style:'thin',color:{argb:'FFBFBFBF'}}, left:{style:'thin',color:{argb:'FFBFBFBF'}},
+                bottom:{style:'thin',color:{argb:'FFBFBFBF'}}, right:{style:'thin',color:{argb:'FFBFBFBF'}} };
+function estiloEncabezado(c, fuerte){
+  c.font = { bold:true, color:{ argb: fuerte ? 'FFFFFFFF' : 'FF1F1F1F' }, size:10 };
+  c.fill = { type:'pattern', pattern:'solid', fgColor:{ argb: fuerte ? AZUL : CELESTE } };
+  c.alignment = { horizontal:'center', vertical:'middle', wrapText:true };
+  c.border = borde;
+}
+
+
+function hoja(wb, nombre, enc, filas, anchos){
+  const ws = wb.addWorksheet(nombre, { views:[{ state:'frozen', ySplit:1 }] });
+  enc.forEach((t, k) => { const c = ws.getCell(1, k + 1); c.value = t; estiloEncabezado(c, true); ws.getColumn(k + 1).width = (anchos && anchos[k]) || 16; });
+  ws.addRows(filas);
+  ws.autoFilter = { from:{ row:1, column:1 }, to:{ row:1, column:enc.length } };
+  return ws;
+}
+$('btnExcel').addEventListener('click', async () => {
+  const b = $('btnExcel'); b.disabled = true; b.textContent = 'Armando…';
+  try {
+    const ts = tramosDelPeriodo(), sector = $('fSector').value, turno = $('fTurno').value;
+    let filas = [];
+    for(const t of ts) filas = filas.concat((await rpc('enf_detalle', { p_clave: clave, p_desde: t.desde, p_hasta: t.hasta })).filas);
+    filas = filas.filter(v => (!sector || v.servicio === sector) && (!turno || v.turno === turno));
+    if(!filas.length) return alert('No hay valoraciones con ese filtro.');
+    const ExcelJS = await cargarExcelJs(), wb = new ExcelJS.Workbook();
+    wb.creator = 'Monitoreo de Bundles/Indicadores · HBEE';
+    const cols = sector ? [sector] : [...SECTORES, 'Total'];
+    const sumas = cols.map(c => puntos(sumar(ts, c === 'Total' ? '' : c)));
+    const ws = hoja(wb, 'Cumplimiento', ['Punto', ...cols.flatMap(c => [`${c} cumplen`, `${c} evaluados`, `${c} %`])],
+      sumas[0].map((p, i) => [p.texto, ...sumas.flatMap(x => { const n = x[i].si + x[i].no; return [x[i].si, n, n ? x[i].si / n : null]; })]), [44]);
+    cols.forEach((_, i) => ws.getColumn(4 + i * 3).numFmt = '0.0%');
+    const campos = ENF.SECCIONES.flatMap(s => s.campos).filter(c => c.tipo !== 'lista');
+    const nombreLista = (d, l, f) => (d[l] || []).map(f).join(' | ');
+    hoja(wb, 'Valoraciones', ['Fecha', 'Turno', 'UTI', 'Cama', 'Cargó', '¿Vacía?', 'Glasgow', ...campos.map(c => c.t.replace(/[¿?]/g, '')), 'Accesos', 'Drenajes', 'Lesiones por presión', 'Observación'],
+      filas.map(v => { const d = v.datos; return [fechaLegible(v.fecha), nombreTurno(v.turno), v.servicio, Number(v.cama), v.quien, v.vacia ? 'Sí' : 'No', ENF.glasgow(d),
+        ...campos.map(c => ENF.vacio(d[c.k]) ? null : verCampo(c, d[c.k], d)),
+        nombreLista(d, 'accesos', x => `${ENF.texto(subDe('accesos', 'tipo'), x.tipo)} ${ENF.texto(subDe('accesos', 'loc'), x.loc, x)}`),
+        nombreLista(d, 'drenajes', x => `${ENF.texto(subDe('drenajes', 'tipo'), x.tipo)} ${ENF.texto(subDe('drenajes', 'loc'), x.loc)}`),
+        nombreLista(d, 'lpp', x => `${ENF.texto(subDe('lpp', 'loc'), x.loc)} estadio ${ENF.texto(subDe('lpp', 'est'), x.est)}`), d.obs_txt || null]; }), [12, 20, 9, 8, 24]);
+    hoja(wb, 'Accesos', ['Fecha', 'Turno', 'UTI', 'Cama', ...campoDe('accesos').sub.map(q => q.t.replace(/[¿?]/g, ''))],
+      filas.flatMap(v => (v.datos.accesos || []).map(x => [fechaLegible(v.fecha), nombreTurno(v.turno), v.servicio, Number(v.cama),
+        ...campoDe('accesos').sub.map(q => ENF.vacio(x[q.k]) ? null : q.k === 'maddox' ? Number(x.maddox) : verCampo(q, x[q.k], x))])), [12, 20, 9, 8, 22, 26]);
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([await wb.xlsx.writeBuffer()], { type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+    a.download = `Valoracion de enfermeria - ${$('fPeriodo').selectedOptions[0].textContent.normalize('NFD').replace(/[\u0300-\u036f]/g, '')}.xlsx`;
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  } catch(e){ console.error(e); alert('No se pudo armar el Excel: ' + (e.message || e)); }
+  finally { b.disabled = false; b.textContent = 'Descargar Excel'; }
+});
+
+/* ---------- Arranque ---------- */
+(async () => {
+  if(clave && await entrar(clave)) abrir(); else $('inClave').focus();
+  // Se refresca cada 2 minutos mientras está a la vista.
+  setInterval(async () => {
+    if(document.hidden || !clave || !actual) return;
+    try { actual = await rpc('enf_actual', { p_clave: clave }); refrescar(); } catch(_){}
+  }, 120000);
+})();
+</script>
+</body>
+</html>
