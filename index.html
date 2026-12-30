@@ -901,6 +901,22 @@ ul.cargas li .corregir{border:1px solid var(--borde-azul);background:transparent
         <button class="boton" id="enfBtnClave">Guardar clave</button>
       </div>
 
+      <div class="bloque oculto" id="enfFeriados">
+        <h3>Feriados y asuetos</h3>
+        <p>Para los turnos de enfermería: el día que marques acá pasa a tener SADOFE 1 y SADOFE 2. Sirve para asuetos municipales o días que el hospital da como feriado. Los fines de semana no hace falta marcarlos.</p>
+        <div class="campo">
+          <label for="enfFerFecha">Fecha</label>
+          <input id="enfFerFecha" type="date">
+        </div>
+        <div class="campo">
+          <label for="enfFerNombre">Motivo</label>
+          <input id="enfFerNombre" type="text" maxlength="80" autocomplete="off" placeholder="Por ejemplo: asueto municipal">
+        </div>
+        <p class="aviso oculto" id="enfAvisoFer"></p>
+        <button class="boton" id="enfBtnFer">Marcar como feriado</button>
+        <ul class="cargas" id="enfListaFer" style="margin-top:14px"></ul>
+      </div>
+
       <div class="bloque peligro">
         <h3>Empezar de cero</h3>
         <p>Borra lo cargado de un indicador, de todos los observadores y de todos los sectores. Los demás indicadores, el padrón, los turnos, los sectores y los accesos quedan intactos. El borrado es definitivo: no hay copia ni forma de recuperarlo.</p>
@@ -2595,6 +2611,7 @@ async function cargarAjustes(){
   await cargarAccesos();
   icPintarAjustes();
   enfPintarAjustes();
+  enfPintarFeriados();
 
   const { data, error } = await db.rpc('hdm_historial_reinicios');
   if(error) return;
@@ -3254,6 +3271,7 @@ function enfAbrir(){
     enfOcultarTodo(); ver('enfInicio', true);
     return mostrarAviso('enfAvisoInicio', 'No se pudieron cargar las preguntas. Cerrá la app y volvé a abrirla con señal.');
   }
+  enfLeerFeriados().then(() => { if(!enfCtx && $('enfFecha').value) enfPintarTurnos(); });
   const sect = Object.keys(ENF.CAMAS), antes = $('enfSector').value || localStorage.getItem('enf-sector:' + usuarioId) || '';
   $('enfSector').innerHTML = '<option value="">Elegir…</option>' + sect.map(s => `<option>${s}</option>`).join('');
   $('enfSector').value = sect.includes(antes) ? antes : '';
@@ -3451,6 +3469,47 @@ $('enfBorrar').addEventListener('click', async () => {
   const { error } = await conTiempo(db.rpc('enf_borrar', { p_id: enfB.id }));
   if(error) return toast('No se pudo borrar: ' + error.message, true);
   enfTirarBorr(); toast('Valoración borrada'); enfMostrarCamas();
+});
+
+/* ---- Feriados y asuetos: los marca el administrador en Ajustes ---- */
+async function enfLeerFeriados(){
+  // Sin señal vale lo último que se leyó; si la base no tiene la lista, la que trae la app.
+  const { data } = await leer('enf_feriados', () => db.rpc('enf_feriados_lista'));
+  if(Array.isArray(data)) ENF.ponerFeriados(data.map(f => f.fecha));
+  return data;
+}
+async function enfPintarFeriados(){
+  const data = await enfLeerFeriados();
+  ver('enfFeriados', Array.isArray(data));
+  if(!Array.isArray(data)) return;
+  const hoy = hoyISO(), dia = f => new Date(f + 'T12:00').toLocaleDateString('es-AR', { weekday:'long' });
+  // Los que vienen, y los de los últimos 60 días por si hay que corregir alguno.
+  const desde = new Date(Date.now() - 60 * 864e5).toISOString().slice(0, 10);
+  $('enfListaFer').innerHTML = data.filter(f => f.fecha >= desde).map(f => `<li><div><b>${fechaLegible(f.fecha)}</b> · ${dia(f.fecha)}` +
+    `<small>${esc(f.nombre || 'Feriado')}${f.fecha < hoy ? ' · ya pasó' : ''}</small></div><div class="lado"><button class="borrar" data-fecha="${f.fecha}">Quitar</button></div></li>`).join('');
+}
+$('enfBtnFer').addEventListener('click', async () => {
+  ocultarAviso('enfAvisoFer');
+  const fecha = $('enfFerFecha').value, nombre = $('enfFerNombre').value.trim();
+  if(!fecha) return mostrarAviso('enfAvisoFer', 'Elegí la fecha.');
+  if(ENF.finDeSemana(fecha)) return mostrarAviso('enfAvisoFer', 'Ese día es fin de semana: ya tiene turnos SADOFE.');
+  if(!nombre) return mostrarAviso('enfAvisoFer', 'Escribí el motivo.');
+  $('enfBtnFer').disabled = true;
+  const { data, error } = await conTiempo(db.rpc('enf_feriado_poner', { p_fecha: fecha, p_nombre: nombre }));
+  $('enfBtnFer').disabled = false;
+  if(error) return mostrarAviso('enfAvisoFer', 'No se pudo guardar: ' + error.message);
+  $('enfFerFecha').value = ''; $('enfFerNombre').value = '';
+  toast(`${fechaLegible(fecha)} quedó como feriado`);
+  if(data) mostrarAviso('enfAvisoFer', `Ese día ya había ${data} ${data === 1 ? 'cama cargada' : 'camas cargadas'} con turnos de día hábil. Los datos se conservan, pero no suman en «Cargadas» porque ahora se esperan los turnos SADOFE.`);
+  enfPintarFeriados();
+});
+$('enfListaFer').addEventListener('click', async e => {
+  const b = e.target.closest('button[data-fecha]'); if(!b) return;
+  if(!confirm(`¿Quitar el feriado del ${fechaLegible(b.dataset.fecha)}? Vuelve a tener los turnos de día hábil.`)) return;
+  b.disabled = true;
+  const { error } = await conTiempo(db.rpc('enf_feriado_sacar', { p_fecha: b.dataset.fecha }));
+  if(error){ b.disabled = false; return toast('No se pudo quitar: ' + error.message, true); }
+  toast('Feriado quitado'); enfPintarFeriados();
 });
 
 /* ---- Ajustes: clave del tablero de enfermería ---- */
