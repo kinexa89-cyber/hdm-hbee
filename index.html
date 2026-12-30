@@ -903,7 +903,7 @@ ul.cargas li .corregir{border:1px solid var(--borde-azul);background:transparent
 
       <div class="bloque oculto" id="enfFeriados">
         <h3>Feriados y asuetos</h3>
-        <p>Para los turnos de enfermería: el día que marques acá pasa a tener SADOFE 1 y SADOFE 2. Sirve para asuetos municipales o días que el hospital da como feriado. Los fines de semana no hace falta marcarlos.</p>
+        <p>Para los turnos de enfermería: el día que marques acá pasa a tener SADOFE 1 y SADOFE 2. Sirve para asuetos municipales o días que el hospital da como feriado. Los sábados, los domingos y los feriados nacionales ya lo tienen siempre.</p>
         <div class="campo">
           <label for="enfFerFecha">Fecha</label>
           <input id="enfFerFecha" type="date">
@@ -3252,8 +3252,8 @@ const enfEnCola = () => leerCola().filter(x => x.usuario === usuarioId && x.fn =
 function enfPintarTurnos(){
   const f = $('enfFecha').value, antes = $('enfTurno').value;
   const op = l => l.map(t => `<option value="${t}">${enfNombreTurno(t)}</option>`).join('');
-  $('enfTurno').innerHTML = !f ? '' : ENF.finDeSemana(f) ? op(ENF.SADOFE)
-    : ENF.esSadofe(f) ? `<optgroup label="Feriado">${op(ENF.SADOFE)}</optgroup><optgroup label="Día hábil">${op(ENF.HABILES)}</optgroup>`
+  $('enfTurno').innerHTML = !f ? '' : ENF.siempreSadofe(f) ? op(ENF.SADOFE)
+    : ENF.esSadofe(f) ? `<optgroup label="Feriado o asueto">${op(ENF.SADOFE)}</optgroup><optgroup label="Día hábil">${op(ENF.HABILES)}</optgroup>`
     : `<optgroup label="Día hábil">${op(ENF.HABILES)}</optgroup><optgroup label="Feriado o no laborable">${op(ENF.SADOFE)}</optgroup>`;
   const a = enfAhora();
   if(f === a.fecha) $('enfTurno').value = ENF.turnoDe(a.fecha, a.hora);
@@ -3486,13 +3486,14 @@ async function enfPintarFeriados(){
   // Los que vienen, y los de los últimos 60 días por si hay que corregir alguno.
   const desde = new Date(Date.now() - 60 * 864e5).toISOString().slice(0, 10);
   $('enfListaFer').innerHTML = data.filter(f => f.fecha >= desde).map(f => `<li><div><b>${fechaLegible(f.fecha)}</b> · ${dia(f.fecha)}` +
-    `<small>${esc(f.nombre || 'Feriado')}${f.fecha < hoy ? ' · ya pasó' : ''}</small></div><div class="lado"><button class="borrar" data-fecha="${f.fecha}">Quitar</button></div></li>`).join('');
+    `<small>${esc(f.nombre || 'Feriado')}${f.fecha < hoy ? ' · ya pasó' : ''}</small></div><div class="lado">${ENF.NACIONALES.includes(f.fecha) ? '<span>nacional</span>' : `<button class="borrar" data-fecha="${f.fecha}">Quitar</button>`}</div></li>`).join('');
 }
 $('enfBtnFer').addEventListener('click', async () => {
   ocultarAviso('enfAvisoFer');
   const fecha = $('enfFerFecha').value, nombre = $('enfFerNombre').value.trim();
   if(!fecha) return mostrarAviso('enfAvisoFer', 'Elegí la fecha.');
   if(ENF.finDeSemana(fecha)) return mostrarAviso('enfAvisoFer', 'Ese día es fin de semana: ya tiene turnos SADOFE.');
+  if(ENF.NACIONALES.includes(fecha)) return mostrarAviso('enfAvisoFer', 'Ese día es feriado nacional: ya tiene turnos SADOFE.');
   if(!nombre) return mostrarAviso('enfAvisoFer', 'Escribí el motivo.');
   $('enfBtnFer').disabled = true;
   const { data, error } = await conTiempo(db.rpc('enf_feriado_poner', { p_fecha: fecha, p_nombre: nombre }));

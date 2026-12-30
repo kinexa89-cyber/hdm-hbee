@@ -114,9 +114,12 @@ const ENF = (() => {
   // base (tabla enf_feriados), que el administrador cambia en Ajustes. SADOFE siempre se puede elegir a mano.
   const FERIADOS = ['2027-01-01', '2027-02-08', '2027-02-09', '2027-03-24', '2027-03-26', '2027-04-02', '2027-05-01', '2027-05-25',
                     '2027-06-20', '2027-06-21', '2027-07-09', '2027-08-16', '2027-10-11', '2027-11-20', '2027-12-08', '2027-12-25'];
+  // Los nacionales son siempre SADOFE, como los sábados y domingos: no se pueden quitar.
+  const NACIONALES = FERIADOS.slice();
   const ponerFeriados = l => FERIADOS.splice(0, FERIADOS.length, ...l);
   const finDeSemana = f => { const [a, m, d] = f.split('-').map(Number); return [0, 6].includes(new Date(a, m - 1, d).getDay()); };
-  const esSadofe = f => finDeSemana(f) || FERIADOS.includes(f);
+  const siempreSadofe = f => finDeSemana(f) || NACIONALES.includes(f);
+  const esSadofe = f => siempreSadofe(f) || FERIADOS.includes(f);
   // El turno que corresponde a una fecha y una hora (0 a 23).
   const turnoDe = (f, h) => esSadofe(f) ? SADOFE[h < 12 ? 0 : 1] : HABILES[Math.floor(h / 6)];
 
@@ -185,7 +188,7 @@ const ENF = (() => {
 
   const rango = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => String(a + i));
   const CAMAS = { 'UTI A': rango(1, 8), 'UTI B': rango(9, 20), 'UTI C': rango(21, 27) };
-  return { SECCIONES, LOCS, TIPOS_ACCESO, MADDOX, HABILES, SADOFE, NOMBRE_TURNO, FERIADOS, ponerFeriados, CAMAS,
+  return { SECCIONES, LOCS, TIPOS_ACCESO, MADDOX, HABILES, SADOFE, NOMBRE_TURNO, FERIADOS, ponerFeriados, NACIONALES, siempreSadofe, CAMAS,
            finDeSemana, esSadofe, turnoDe, visible, opciones, vacio, faltan, limpiar, dispositivosDe, glasgow, incumplidos, texto };
 })();
 if(typeof module !== 'undefined') module.exports = ENF;
